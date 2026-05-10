@@ -1,0 +1,59 @@
+# ========== Node / 前端 ==========
+**/node_modules/
+**/dist/
+**/.vite/
+**/.cache/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ========== Rust / Tauri 后端 ==========
+# 编译产物
+**/target/
+# Tauri CLI 自动生成（capabilities 编译产物 / schema），不进版本库
+tauri-pet/src-tauri/gen/schemas/
+
+# ========== TypeScript ==========
+*.tsbuildinfo
+
+# ========== 测试 / 覆盖率 ==========
+coverage/
+.nyc_output/
+
+# ========== 编辑器 / IDE ==========
+.vscode/
+.idea/
+*.swp
+*.swo
+.windsurf/
+
+# ========== 操作系统 ==========
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+*~
+.directory
+
+# ========== 环境变量 / 私密 ==========
+.env
+.env.*
+!.env.example
+
+# ========== 桌宠素材中间文件 ==========
+# 原始猫视频（体积大，源文件不进库；编码后的 .webm 进库）
+**/*.mov
+**/*.mp4.bak
+# ffmpeg 临时输出（脚本失败时可能残留）
+**/*.tmp.webm

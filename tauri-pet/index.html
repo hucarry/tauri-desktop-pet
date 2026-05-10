@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeskPet</title>
+  </head>
+  <body>
+    <main id="app">
+      <!-- 拖拽区域：整个猫体作为 drag-region；外层透明区不接管事件 -->
+      <div class="pet-stage" data-tauri-drag-region>
+        <!-- 视频渲染层：写实素材就绪后切换到 webm 素材 -->
+        <video
+          id="pet-video"
+          class="pet-video"
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="auto"
+        ></video>
+
+        <!-- 调试信息（默认隐藏，Ctrl+Shift+D 切换） -->
+        <div id="debug-overlay" class="debug-overlay" hidden></div>
+
+        <!-- 右键菜单（默认隐藏，contextmenu 时显示） -->
+        <div id="ctxmenu" class="ctxmenu" hidden>
+          <button data-act="personality" data-val="lazy">性格 · 懒猫</button>
+          <button data-act="personality" data-val="curious">性格 · 好奇</button>
+          <button data-act="personality" data-val="aloof">性格 · 高冷</button>
+          <hr />
+          <button data-act="toggle-debug">切换调试 (Ctrl+Shift+D)</button>
+          <hr />
+          <button data-act="quit" class="danger">退出</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

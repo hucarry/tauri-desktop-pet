@@ -7,6 +7,7 @@
 export interface ContextMenuCallbacks {
   onPersonality: (id: string) => void
   onToggleDebug: () => void
+  onSettings: () => void
   onQuit: () => void
 }
 
@@ -46,6 +47,9 @@ export function bindContextMenu(
         break
       case 'toggle-debug':
         cb.onToggleDebug()
+        break
+      case 'settings':
+        cb.onSettings()
         break
       case 'quit':
         cb.onQuit()

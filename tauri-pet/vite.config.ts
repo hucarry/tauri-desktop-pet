@@ -1,18 +1,16 @@
 import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 
-// Tauri 期望前端 dev server 在固定端口
-const host = process.env.TAURI_DEV_HOST
+// 监听所有网卡，以便能通过 localhost 或局域网 IP 访问
+const host = '0.0.0.0'
 
 export default defineConfig({
   clearScreen: false,
   server: {
-    host: host || '127.0.0.1',
-    port: 1420,
+    host: host,
+    port: 30140,
     strictPort: true,
-    hmr: host
-      ? { protocol: 'ws', host, port: 1421 }
-      : undefined,
+    hmr: { protocol: 'ws', host, port: 30141 },
     watch: {
       // Rust 端的改动由 cargo watch 触发，前端不监听 src-tauri
       ignored: ['**/src-tauri/**'],

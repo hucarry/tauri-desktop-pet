@@ -18,6 +18,12 @@ export interface VideoPlayerCallbacks {
 
 export class VideoPlayer {
   private currentSrc = ''
+  /** 最近一次 play() 请求的素材（挂起期间只记录，恢复时应用） */
+  private desiredSrc = ''
+  private desiredLoop = false
+  /** 窗口隐藏时挂起：暂停解码、释放缓冲，不再处理 play() */
+  private suspended = false
+  public static getClipOverride: ((id: string) => string | undefined) | null = null
 
   constructor(
     private videoEl: HTMLVideoElement,
@@ -34,9 +40,48 @@ export class VideoPlayer {
 
   /** 切到指定播放项 */
   play(item: PlayingItem): void {
-    const clip = item.kind === 'action' ? item.action.clip : item.bridge.clip
+    let clip = item.kind === 'action' ? item.action.clip : item.bridge.clip
+    if (item.kind === 'action' && VideoPlayer.getClipOverride) {
+      const override = VideoPlayer.getClipOverride(item.action.id)
+      if (override) {
+        clip = override
+      }
+    }
     const loop = item.kind === 'action' ? item.action.loop : false
+
+    // 记录期望素材：即便当前挂起，也要留着恢复时用
+    this.desiredSrc = clip
+    this.desiredLoop = loop
+
+    // 挂起（窗口隐藏）期间不触碰 video，避免恢复解码
+    if (this.suspended) return
+
     this.setSource(clip, loop)
+  }
+
+  /**
+   * 挂起解码：窗口被隐藏时调用。
+   * 暂停播放并清空 src 释放 GPU 帧缓冲，让 WebView2 GPU 进程回收内存。
+   * 状态机继续在后台跑（下一个动作会记进 desiredSrc），恢复时无缝接上。
+   */
+  suspend(): void {
+    if (this.suspended) return
+    this.suspended = true
+    this.videoEl.pause()
+    // 置空 src 让解码器彻底释放已解码帧；removeAttribute 比赋 '' 更干净
+    this.videoEl.removeAttribute('src')
+    this.videoEl.load()
+    // currentSrc 清零，恢复时 setSource 才会真正重新加载
+    this.currentSrc = ''
+  }
+
+  /** 恢复解码：窗口重新显示时调用，接上挂起前记录的期望素材。 */
+  resume(): void {
+    if (!this.suspended) return
+    this.suspended = false
+    if (this.desiredSrc) {
+      this.setSource(this.desiredSrc, this.desiredLoop)
+    }
   }
 
   private setSource(src: string, loop: boolean): void {

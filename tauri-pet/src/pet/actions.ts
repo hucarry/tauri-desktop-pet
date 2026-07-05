@@ -72,12 +72,12 @@ export const ACTIONS: readonly Action[] = [
   },
   {
     id: 'walk_step',
-    clip: '/assets/clips/walk_step.webm',
+    clip: '/assets/clips/idle_sit_loop.webm',
     category: 'active',
     loop: false,
-    startPose: 'stand',
-    endPose: 'stand',
-    weight: 0, // TODO 素材未拍
+    startPose: 'sit',
+    endPose: 'sit',
+    weight: 15,
   },
   {
     id: 'look_at_user',

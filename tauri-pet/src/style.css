@@ -117,3 +117,481 @@ body,
   margin: 4px 0;
 }
 
+/* ==========================================
+   设置页面独立样式 (带侧边栏布局)
+   ========================================== */
+body.settings-active {
+  background: #151618;
+  overflow: hidden;
+  user-select: text;
+}
+
+.settings-container {
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  color: #f1f2f6;
+  font-family: "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  background: radial-gradient(circle at top left, #1d1e22, #0f1011);
+}
+
+/* 侧边栏 */
+.settings-sidebar {
+  width: 230px;
+  background: rgba(20, 21, 23, 0.95);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 16px;
+  gap: 32px;
+  backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+
+.brand-icon {
+  font-size: 24px;
+}
+
+.brand-text {
+  font-size: 16px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #ffffff 0%, #a8b2c1 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  color: #a4b0be;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.nav-item.active {
+  background: rgba(116, 185, 255, 0.15);
+  color: #74b9ff;
+  font-weight: 600;
+}
+
+.nav-icon {
+  font-size: 16px;
+}
+
+/* 右侧内容区 */
+.settings-content {
+  flex: 1;
+  padding: 36px 40px;
+  overflow-y: auto;
+}
+
+.tab-section {
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.settings-header {
+  margin-bottom: 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 16px;
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  color: #ffffff;
+}
+
+.badge {
+  font-size: 10px;
+  background: linear-gradient(135deg, #74b9ff, #0984e3);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 8px 0 0 0;
+  font-size: 13px;
+  color: #a4b0be;
+}
+
+/* 素材库网格 */
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.action-card {
+  background: rgba(30, 30, 35, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.action-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.action-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.action-id {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.action-category {
+  font-size: 11px;
+  color: #747d8c;
+}
+
+.status-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.status-badge.builtin {
+  background: rgba(46, 213, 115, 0.12);
+  color: #2ed573;
+}
+
+.status-badge.custom {
+  background: rgba(116, 185, 255, 0.12);
+  color: #74b9ff;
+}
+
+.status-badge.missing {
+  background: rgba(255, 127, 80, 0.12);
+  color: #ff7f50;
+}
+
+.preview-container {
+  width: 100%;
+  height: 140px;
+  background: #141517;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+.preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
+
+.preview-placeholder {
+  color: #57606f;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.preview-placeholder span {
+  font-size: 20px;
+}
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-upload-label {
+  flex: 1;
+  display: inline-block;
+  text-align: center;
+  background: #2f3542;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f1f2f6;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.btn-upload-label:hover {
+  background: #474f5f;
+}
+
+.btn-upload-input {
+  display: none;
+}
+
+.btn-reset {
+  background: transparent;
+  border: 1px solid rgba(255, 71, 87, 0.3);
+  color: #ff4757;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-reset:hover {
+  background: rgba(255, 71, 87, 0.12);
+}
+
+/* 表单设置页样式 */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.settings-group {
+  background: rgba(30, 30, 35, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.group-desc {
+  font-size: 12px;
+  color: #747d8c;
+  margin-bottom: 8px;
+}
+
+.radio-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(20, 21, 23, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.option-label:hover {
+  border-color: rgba(116, 185, 255, 0.3);
+  background: rgba(116, 185, 255, 0.02);
+}
+
+.option-label input[type="radio"] {
+  margin-top: 4px;
+  accent-color: #74b9ff;
+  cursor: pointer;
+}
+
+.option-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.option-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.option-desc {
+  font-size: 11px;
+  color: #747d8c;
+}
+
+/* 复选框样式 */
+.checkbox-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.check-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(20, 21, 23, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.check-option:hover {
+  border-color: rgba(116, 185, 255, 0.3);
+  background: rgba(116, 185, 255, 0.02);
+}
+
+.check-option input[type="checkbox"] {
+  margin-top: 4px;
+  accent-color: #74b9ff;
+  cursor: pointer;
+}
+
+.option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 关于页面样式 */
+.about-card {
+  background: rgba(30, 30, 35, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.about-logo {
+  font-size: 56px;
+}
+
+.about-card h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 8px 0 0 0;
+  color: #ffffff;
+}
+
+.about-desc {
+  font-size: 12px;
+  color: #a4b0be;
+  max-width: 400px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.info-list {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 16px;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.info-label {
+  color: #747d8c;
+}
+
+.info-value {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.tech-stack-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.t-badge {
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a4b0be;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+
+

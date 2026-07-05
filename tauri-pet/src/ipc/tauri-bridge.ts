@@ -44,3 +44,41 @@ export async function startWindowDragging(): Promise<void> {
     console.warn('[ipc] startDragging failed:', err)
   }
 }
+
+/** 打开设置/素材库窗口 */
+export async function openSettingsWindow(): Promise<void> {
+  try {
+    await invoke('open_settings_window')
+  } catch (err) {
+    console.warn('[ipc] open_settings_window failed:', err)
+  }
+}
+
+/** 保存自定义视频素材（传输 Uint8Array 二进制流） */
+export async function saveCustomClip(id: string, bytes: Uint8Array): Promise<string> {
+  try {
+    return await invoke<string>('save_custom_clip', { id, bytes })
+  } catch (err) {
+    console.warn('[ipc] save_custom_clip failed:', err)
+    throw err
+  }
+}
+
+/** 删除自定义视频素材 */
+export async function deleteCustomClip(id: string): Promise<void> {
+  try {
+    await invoke('delete_custom_clip', { id })
+  } catch (err) {
+    console.warn('[ipc] delete_custom_clip failed:', err)
+  }
+}
+
+/** 获取当前所有已保存的自定义素材的绝对路径映射 */
+export async function getCustomClips(): Promise<Record<string, string>> {
+  try {
+    return await invoke<Record<string, string>>('get_custom_clips')
+  } catch (err) {
+    console.warn('[ipc] get_custom_clips failed:', err)
+    return {}
+  }
+}

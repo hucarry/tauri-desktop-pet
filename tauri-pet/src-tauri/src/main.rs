@@ -1,8 +1,11 @@
 // 防止 Windows release 构建时弹出额外的控制台窗口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::collections::HashMap;
 use serde::Serialize;
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
+use tauri::menu::{Menu, MenuItemBuilder};
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 
 /// 关闭桌宠主窗口（前端右键菜单调用）。
 #[tauri::command]
@@ -45,18 +48,153 @@ fn get_cursor_in_window(window: WebviewWindow) -> Result<CursorInWindow, String>
     Ok(CursorInWindow { x, y, w, h })
 }
 
+/// 打开设置窗口。如果已打开，则显示并聚焦之；否则，创建一个新窗口。
+#[tauri::command]
+fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app_handle.get_webview_window("settings") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    } else {
+        let _window = tauri::WebviewWindowBuilder::new(
+            &app_handle,
+            "settings",
+            tauri::WebviewUrl::App("index.html?page=settings".into()),
+        )
+        .title("桌宠设置 - 素材库")
+        .inner_size(850.0, 600.0)
+        .resizable(true)
+        .decorations(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// 保存自定义视频素材。
+/// bytes 是二进制文件流（即 JavaScript 中的 ArrayBuffer 转换而来的 Uint8Array）。
+#[tauri::command]
+fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) -> Result<String, String> {
+    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let custom_clips_dir = app_data.join("custom_clips");
+    std::fs::create_dir_all(&custom_clips_dir).map_err(|e| e.to_string())?;
+    
+    let file_path = custom_clips_dir.join(format!("{}.webm", id));
+    std::fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+    
+    // 通知所有窗口素材有更新
+    let _ = app_handle.emit("custom-clip-updated", ());
+    
+    Ok(file_path.to_string_lossy().to_string())
+}
+
+/// 删除自定义视频素材。
+#[tauri::command]
+fn delete_custom_clip(app_handle: tauri::AppHandle, id: String) -> Result<(), String> {
+    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let file_path = app_data.join("custom_clips").join(format!("{}.webm", id));
+    if file_path.exists() {
+        std::fs::remove_file(file_path).map_err(|e| e.to_string())?;
+    }
+    
+    // 通知所有窗口素材有更新
+    let _ = app_handle.emit("custom-clip-updated", ());
+    
+    Ok(())
+}
+
+/// 获取当前所有已保存的自定义素材的本地绝对路径。
+#[tauri::command]
+fn get_custom_clips(app_handle: tauri::AppHandle) -> Result<HashMap<String, String>, String> {
+    let mut map = HashMap::new();
+    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let custom_clips_dir = app_data.join("custom_clips");
+    if !custom_clips_dir.exists() {
+        return Ok(map);
+    }
+    
+    if let Ok(entries) = std::fs::read_dir(custom_clips_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(ext) = path.extension() {
+                    if ext == "webm" {
+                        if let Some(stem) = path.file_stem() {
+                            let action_id = stem.to_string_lossy().to_string();
+                            let abs_path = path.to_string_lossy().to_string();
+                            map.insert(action_id, abs_path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(map)
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             close_pet_window,
             set_cursor_passthrough,
             get_cursor_in_window,
+            open_settings_window,
+            save_custom_clip,
+            delete_custom_clip,
+            get_custom_clips,
         ])
         .setup(|app| {
-            // 初始化阶段的钩子。后续放：托盘、全局快捷键、配置加载等。
+            // 初始化阶段的钩子。
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.set_always_on_top(true);
             }
+
+            // 创建系统托盘菜单
+            let quit_i = MenuItemBuilder::new("退出").id("quit").build(app)?;
+            let show_i = MenuItemBuilder::new("显示").id("show").build(app)?;
+            let hide_i = MenuItemBuilder::new("隐藏").id("hide").build(app)?;
+            let settings_i = MenuItemBuilder::new("设置").id("settings").build(app)?;
+            let menu = Menu::with_items(app, &[&show_i, &hide_i, &settings_i, &quit_i])?;
+
+            let _tray = TrayIconBuilder::new()
+                .menu(&menu)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "quit" => {
+                        app.exit(0);
+                    }
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            // 通知前端恢复视频解码
+                            let _ = app.emit("pet-visibility", true);
+                        }
+                    }
+                    "hide" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.hide();
+                            // 通知前端挂起视频解码，释放 GPU 内存
+                            let _ = app.emit("pet-visibility", false);
+                        }
+                    }
+                    "settings" => {
+                        let _ = open_settings_window(app.clone());
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::DoubleClick { .. } = event {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            // 通知前端恢复视频解码
+                            let _ = app.emit("pet-visibility", true);
+                        }
+                    }
+                })
+                .icon(app.default_window_icon().unwrap().clone())
+                .build(app)?;
+
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -15,6 +15,15 @@ export class WalkDriver {
   private direction = 1 // 1: 向右, -1: 向左
   private speed = 80 // 每秒移动物理像素
 
+  // 位置更新节流：走路对流畅度不敏感，~30fps 视觉上与 60fps 无差别，省一半 IPC 写入
+  private static readonly UPDATE_INTERVAL_MS = 33
+  private lastMoveTime = 0
+
+  // 前端自维护的物理坐标：start() 时读一次，之后本地累加，避免每帧读 outerPosition
+  private curX = 0
+  private curY = 0
+  private posReady = false
+
   // 物理像素缓存，避免每帧都触发异步跨端查询
   private screenWidth = 1920
   private scaleFactor = 1
@@ -63,48 +72,70 @@ export class WalkDriver {
     // 每次开始走动，随机决定走左还是走右
     this.direction = Math.random() > 0.5 ? 1 : -1
     this.lastTime = performance.now()
+    this.lastMoveTime = 0
+    // 读一次当前物理位置作为累加起点；期间先按缓存值跑，读到后校正
+    this.syncStartPosition().catch(err => {
+      console.warn('[WalkDriver] failed to sync start position:', err)
+    })
     this.animId = requestAnimationFrame(t => this.tick(t))
+  }
+
+  /** 开始走动时读一次当前窗口物理位置作为本地累加的起点 */
+  private async syncStartPosition(): Promise<void> {
+    const win = getCurrentWindow()
+    const pos = await win.outerPosition()
+    // 只在仍处于走动、且尚未从本地累加中偏离时采用（避免覆盖已累加的位移）
+    if (!this.posReady) {
+      this.curX = pos.x
+      this.curY = pos.y
+      this.posReady = true
+    }
   }
 
   private stop(): void {
     this.active = false
+    this.posReady = false
     if (this.animId !== null) {
       cancelAnimationFrame(this.animId)
       this.animId = null
     }
   }
 
-  private async tick(time: number): Promise<void> {
+  private tick(time: number): void {
     if (!this.active) return
 
     const dt = (time - this.lastTime) / 1000 // 单位秒
     this.lastTime = time
 
-    const win = getCurrentWindow()
-    try {
-      const pos = await win.outerPosition()
-      let curX = pos.x
-      const curY = pos.y
+    // 位置起点还没读到，或本帧未达更新间隔 → 只累加时间，跳过本次写入
+    if (!this.posReady) {
+      this.animId = requestAnimationFrame(t => this.tick(t))
+      return
+    }
 
-      // 水平位移
-      curX += this.direction * this.speed * dt
+    // 水平位移（本地累加，不再每帧读后端）
+    this.curX += this.direction * this.speed * dt
 
-      // 安全越界防碰撞阈值
-      const margin = 10 * this.scaleFactor
-      const maxLeft = margin
-      const maxRight = this.screenWidth - this.windowWidth - margin
+    // 安全越界防碰撞阈值
+    const margin = 10 * this.scaleFactor
+    const maxLeft = margin
+    const maxRight = this.screenWidth - this.windowWidth - margin
 
-      if (curX <= maxLeft) {
-        curX = maxLeft
-        this.direction = 1 // 碰左壁向右调头
-      } else if (curX >= maxRight) {
-        curX = maxRight
-        this.direction = -1 // 碰右壁向左调头
-      }
+    if (this.curX <= maxLeft) {
+      this.curX = maxLeft
+      this.direction = 1 // 碰左壁向右调头
+    } else if (this.curX >= maxRight) {
+      this.curX = maxRight
+      this.direction = -1 // 碰右壁向左调头
+    }
 
-      await win.setPosition(new PhysicalPosition(Math.round(curX), Math.round(curY)))
-    } catch (err) {
-      console.warn('[WalkDriver] setPosition failed:', err)
+    // 节流写入：~30fps 足够平滑，省一半 setPosition IPC
+    if (time - this.lastMoveTime >= WalkDriver.UPDATE_INTERVAL_MS) {
+      this.lastMoveTime = time
+      const win = getCurrentWindow()
+      void win
+        .setPosition(new PhysicalPosition(Math.round(this.curX), Math.round(this.curY)))
+        .catch(err => console.warn('[WalkDriver] setPosition failed:', err))
     }
 
     if (this.active) {

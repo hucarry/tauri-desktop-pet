@@ -42,6 +42,8 @@ export interface StateMachineOptions {
   driveTickMs?: number
   /** 调试事件节流间隔 */
   debugTickMs?: number
+  /** 初始是否输出调试信息（默认 false，overlay 隐藏时不空跑计时器） */
+  debugEnabled?: boolean
 }
 
 /* ---------- 工具：带权重的随机抽样 ---------- */
@@ -74,12 +76,14 @@ export class PetStateMachine {
 
   private driveTimer: number | undefined
   private debugTimer: number | undefined
+  private debugEnabled = false
 
   constructor(
     private events: StateMachineEvents,
     private opts: StateMachineOptions = {},
   ) {
     this.personality = getPersonality(opts.personalityId ?? DEFAULT_PERSONALITY_ID)
+    this.debugEnabled = opts.debugEnabled ?? false
     const initial = getActionById(INITIAL_ACTION_ID)
     if (!initial) {
       throw new Error(`INITIAL_ACTION_ID '${INITIAL_ACTION_ID}' not found in ACTIONS`)
@@ -91,20 +95,44 @@ export class PetStateMachine {
   start(): void {
     this.currentStartedAt = Date.now()
     this.events.onPlay(this.current)
-    this.emitDebug()
 
     const driveTickMs = this.opts.driveTickMs ?? 1000
     this.driveTimer = window.setInterval(() => this.driveTick(), driveTickMs)
 
-    const debugTickMs = this.opts.debugTickMs ?? 500
-    this.debugTimer = window.setInterval(() => this.emitDebug(), debugTickMs)
+    // debug timer 按需启动：overlay 默认隐藏时不空跑，24h 常驻场景省 CPU
+    if (this.debugEnabled) this.startDebugTimer()
   }
 
   /** 停止：清理所有定时器 */
   stop(): void {
     if (this.driveTimer !== undefined) window.clearInterval(this.driveTimer)
-    if (this.debugTimer !== undefined) window.clearInterval(this.debugTimer)
+    this.stopDebugTimer()
     this.driveTimer = undefined
+  }
+
+  /**
+   * 开关调试信息输出。overlay 显示时才需要每 500ms 构造 snapshot，
+   * 隐藏时（默认）完全停掉这个计时器。
+   */
+  setDebugEnabled(enabled: boolean): void {
+    if (enabled === this.debugEnabled) return
+    this.debugEnabled = enabled
+    if (enabled) {
+      this.emitDebug() // 立即刷新一次，避免开启后要等一个周期
+      this.startDebugTimer()
+    } else {
+      this.stopDebugTimer()
+    }
+  }
+
+  private startDebugTimer(): void {
+    if (this.debugTimer !== undefined) return
+    const debugTickMs = this.opts.debugTickMs ?? 500
+    this.debugTimer = window.setInterval(() => this.emitDebug(), debugTickMs)
+  }
+
+  private stopDebugTimer(): void {
+    if (this.debugTimer !== undefined) window.clearInterval(this.debugTimer)
     this.debugTimer = undefined
   }
 

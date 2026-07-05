@@ -83,6 +83,7 @@ async function bootstrap(): Promise<void> {
   const unlistenShowDebug = await listen('settings-show-debug-changed', (event) => {
     const value = event.payload as boolean
     debugOverlay.hidden = !value
+    sm.setDebugEnabled(value)
   })
 
   // 1.5 寻路漫步驱动
@@ -97,6 +98,7 @@ async function bootstrap(): Promise<void> {
     onDebug: snap => renderDebug(debugOverlay, snap),
   }, {
     personalityId: savedPersonality,
+    debugEnabled: savedShowDebug,
   })
 
   // 3. 右键菜单
@@ -109,6 +111,7 @@ async function bootstrap(): Promise<void> {
     onToggleDebug: () => {
       const targetState = !debugOverlay.hidden
       debugOverlay.hidden = targetState
+      sm.setDebugEnabled(!targetState)
       localStorage.setItem('deskpet_show_debug', (!targetState).toString())
       void emit('settings-show-debug-changed', !targetState)
     },
@@ -155,6 +158,7 @@ async function bootstrap(): Promise<void> {
       e.preventDefault()
       const targetState = !debugOverlay.hidden
       debugOverlay.hidden = targetState
+      sm.setDebugEnabled(!targetState)
       localStorage.setItem('deskpet_show_debug', (!targetState).toString())
       void emit('settings-show-debug-changed', !targetState)
     }

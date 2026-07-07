@@ -140,10 +140,7 @@ function createActionCard(
   return card
 }
 
-function getClipStatus(
-  isCustom: boolean,
-  isMissing: boolean,
-): { text: string; className: string } {
+function getClipStatus(isCustom: boolean, isMissing: boolean): { text: string; className: string } {
   if (isCustom) return { text: '已替换', className: 'custom' }
   if (isMissing) return { text: '素材缺失', className: 'missing' }
   return { text: '内置素材', className: 'builtin' }
@@ -199,11 +196,7 @@ function createPreview(clipUrl: string | undefined): HTMLElement {
   return previewDiv
 }
 
-function createCardActions(
-  action: Action,
-  isCustom: boolean,
-  onChanged: () => void,
-): HTMLElement {
+function createCardActions(action: Action, isCustom: boolean, onChanged: () => void): HTMLElement {
   const actionsDiv = document.createElement('div')
   actionsDiv.className = 'card-actions'
 

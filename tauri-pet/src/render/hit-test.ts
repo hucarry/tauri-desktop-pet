@@ -156,8 +156,7 @@ export class HitTest {
     if (x < 0 || y < 0 || x >= w || y >= h) return false
 
     // 当前 video 是否就绪。video 出错或未加载时，整窗保持非穿透避免"消失"
-    const videoVisible =
-      this.video.style.display !== 'none' && this.video.readyState >= 2
+    const videoVisible = this.video.style.display !== 'none' && this.video.readyState >= 2
     if (!videoVisible) return false
 
     // 把 video 当前帧画到小 canvas，查 alpha
@@ -168,10 +167,11 @@ export class HitTest {
       return false
     }
 
-    const cx = Math.max(0, Math.min(this.canvas.width - 1,
-      Math.floor((x / w) * this.canvas.width)))
-    const cy = Math.max(0, Math.min(this.canvas.height - 1,
-      Math.floor((y / h) * this.canvas.height)))
+    const cx = Math.max(0, Math.min(this.canvas.width - 1, Math.floor((x / w) * this.canvas.width)))
+    const cy = Math.max(
+      0,
+      Math.min(this.canvas.height - 1, Math.floor((y / h) * this.canvas.height)),
+    )
     const data = this.ctx.getImageData(cx, cy, 1, 1).data
     const alpha = data[3] ?? 0
 

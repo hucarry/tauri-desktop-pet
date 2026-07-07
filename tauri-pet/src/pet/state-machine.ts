@@ -17,8 +17,7 @@ import { TRIGGERS } from './triggers'
 
 /** 当前可见的"播放项"：要么是动作，要么是过渡桥接片段 */
 export type PlayingItem =
-  | { kind: 'action'; action: Action }
-  | { kind: 'bridge'; bridge: Bridge; thenAction: Action }
+  { kind: 'action'; action: Action } | { kind: 'bridge'; bridge: Bridge; thenAction: Action }
 
 /** 状态机对外发出的事件 */
 export interface StateMachineEvents {
@@ -265,8 +264,7 @@ export class PetStateMachine {
       sleepy: baseWeights.sleepy * bias.sleepy,
     }
 
-    const currentActionId =
-      this.current.kind === 'action' ? this.current.action.id : undefined
+    const currentActionId = this.current.kind === 'action' ? this.current.action.id : undefined
 
     // 抽样可能选到一个"空池"的 category（素材未齐时常见）。
     // 先尝试加权抽样，若池空则把该 category 权重清零后重抽，避免卡住。
@@ -276,10 +274,7 @@ export class PetStateMachine {
       if (!category) break
 
       const pool = ACTIONS.filter(
-        a =>
-          a.category === category &&
-          a.weight > 0 &&
-          a.id !== currentActionId,
+        a => a.category === category && a.weight > 0 && a.id !== currentActionId,
       )
       if (pool.length > 0) {
         return weightedPick(pool, a => this.actionWeight(a))
@@ -290,9 +285,7 @@ export class PetStateMachine {
 
     // 兜底：所有 category 都没有可选动作（极少出现），允许复用当前 action
     const fallback = ACTIONS.filter(a => a.weight > 0)
-    return fallback.length > 0
-      ? weightedPick(fallback, a => this.actionWeight(a))
-      : undefined
+    return fallback.length > 0 ? weightedPick(fallback, a => this.actionWeight(a)) : undefined
   }
 
   private actionWeight(a: Action): number {
@@ -319,9 +312,7 @@ export class PetStateMachine {
         return
       }
       // 没找到 bridge 就硬切（视觉上会有跳变，提示需要补素材）
-      console.warn(
-        `[StateMachine] no bridge found ${fromPose} -> ${toPose}, hard cut`,
-      )
+      console.warn(`[StateMachine] no bridge found ${fromPose} -> ${toPose}, hard cut`)
     }
 
     this.commit(target)

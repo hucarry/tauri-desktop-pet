@@ -25,8 +25,8 @@ export function bindContextMenu(
     const rect = menuEl.getBoundingClientRect()
     const maxX = window.innerWidth - rect.width - 4
     const maxY = window.innerHeight - rect.height - 4
-    menuEl.style.left = Math.max(4, Math.min(clientX, maxX)) + 'px'
-    menuEl.style.top = Math.max(4, Math.min(clientY, maxY)) + 'px'
+    menuEl.style.left = `${Math.max(4, Math.min(clientX, maxX))}px`
+    menuEl.style.top = `${Math.max(4, Math.min(clientY, maxY))}px`
   }
 
   const hide = () => {

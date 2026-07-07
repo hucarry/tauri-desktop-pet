@@ -16,9 +16,7 @@ describe('weightedPick', () => {
 
   it('skips items with zero weight', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    expect(weightedPick(['zero', 'positive'], item => (item === 'zero' ? 0 : 1))).toBe(
-      'positive',
-    )
+    expect(weightedPick(['zero', 'positive'], item => (item === 'zero' ? 0 : 1))).toBe('positive')
     vi.restoreAllMocks()
   })
 })

@@ -42,12 +42,12 @@ export class WalkDriver {
     try {
       const win = getCurrentWindow()
       this.scaleFactor = await win.scaleFactor()
-      
+
       const monitor = await primaryMonitor()
       if (monitor) {
         this.screenWidth = monitor.size.width
       }
-      
+
       const size = await win.innerSize()
       this.windowWidth = size.width
     } catch (err) {

@@ -10,6 +10,7 @@ import { HitTest } from '@render/hit-test'
 import { bindInput } from '@render/input'
 import { VideoPlayer } from '@render/video-player'
 import { WalkDriver } from '@render/walk'
+import type { Action } from '@pet/types'
 
 export async function bootstrapPet(): Promise<void> {
   const stage = $<HTMLDivElement>('app')
@@ -151,7 +152,7 @@ export async function bootstrapPet(): Promise<void> {
       unlistenAlwaysOnTop()
       unlistenShowDebug()
       unlistenVisibility()
-      walkDriver.onPlay({ kind: 'action', action: { id: 'stop' } as any })
+      walkDriver.onPlay({ kind: 'action', action: { id: 'stop' } as Action })
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('mouseup', onDragMouseUp)
       if (dragResumeTimer !== undefined) window.clearTimeout(dragResumeTimer)

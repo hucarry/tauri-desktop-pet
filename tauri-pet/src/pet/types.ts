@@ -59,12 +59,7 @@ export interface ModeWeights {
 }
 
 /** 触发器事件类型 */
-export type TriggerEvent =
-  | 'click'
-  | 'mouse_near'
-  | 'mouse_far'
-  | 'idle_timeout'
-  | 'tick'
+export type TriggerEvent = 'click' | 'mouse_near' | 'mouse_far' | 'idle_timeout' | 'tick'
 
 /** 触发器：被某事件激活，可强制切到某动作或某类别 */
 export interface Trigger {

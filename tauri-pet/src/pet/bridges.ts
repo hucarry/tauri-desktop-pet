@@ -54,10 +54,7 @@ export const BRIDGES: readonly Bridge[] = [
  * 当前实现只做一跳查找。若没有直接 bridge，可后续扩展为
  * BFS 找最短跳数路径（例如 sit → stand 没有，但 sit → lay → ... 可能通）。
  */
-export function findBridge(
-  from: AnchorPose,
-  to: AnchorPose,
-): Bridge | undefined {
+export function findBridge(from: AnchorPose, to: AnchorPose): Bridge | undefined {
   if (from === to) return undefined
   return BRIDGES.find(b => b.startPose === from && b.endPose === to)
 }

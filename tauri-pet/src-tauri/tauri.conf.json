@@ -5,7 +5,7 @@
   "identifier": "com.deskpet.app",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://192.168.9.101:30140",
+    "devUrl": "http://localhost:30140",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },

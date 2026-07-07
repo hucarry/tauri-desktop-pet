@@ -49,12 +49,14 @@ export interface StateMachineOptions {
 /* ---------- 工具：带权重的随机抽样 ---------- */
 
 /** 在数组中按权重函数抽一个；空数组返回 undefined */
-function weightedPick<T>(items: readonly T[], weightOf: (t: T) => number): T | undefined {
+export function weightedPick<T>(items: readonly T[], weightOf: (t: T) => number): T | undefined {
   const total = items.reduce((s, it) => s + Math.max(0, weightOf(it)), 0)
   if (total <= 0) return undefined
   let r = Math.random() * total
   for (const it of items) {
-    r -= Math.max(0, weightOf(it))
+    const weight = Math.max(0, weightOf(it))
+    if (weight <= 0) continue
+    r -= weight
     if (r <= 0) return it
   }
   return items[items.length - 1]

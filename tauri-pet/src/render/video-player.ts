@@ -14,6 +14,8 @@ import type { PlayingItem } from '@pet/state-machine'
 export interface VideoPlayerCallbacks {
   /** 视频自然结束（loop=false 时）或加载失败时通知状态机 */
   onEnded: () => void
+  /** 查询素材覆盖，返回 URL 则使用自定义素材 */
+  getClipOverride?: (id: string) => string | undefined
 }
 
 export class VideoPlayer {
@@ -23,7 +25,6 @@ export class VideoPlayer {
   private desiredLoop = false
   /** 窗口隐藏时挂起：暂停解码、释放缓冲，不再处理 play() */
   private suspended = false
-  public static getClipOverride: ((id: string) => string | undefined) | null = null
 
   constructor(
     private videoEl: HTMLVideoElement,
@@ -41,8 +42,8 @@ export class VideoPlayer {
   /** 切到指定播放项 */
   play(item: PlayingItem): void {
     let clip = item.kind === 'action' ? item.action.clip : item.bridge.clip
-    if (item.kind === 'action' && VideoPlayer.getClipOverride) {
-      const override = VideoPlayer.getClipOverride(item.action.id)
+    if (item.kind === 'action' && this.callbacks.getClipOverride) {
+      const override = this.callbacks.getClipOverride(item.action.id)
       if (override) {
         clip = override
       }

@@ -7,6 +7,8 @@ use tauri::{Emitter, Manager, WebviewWindow};
 use tauri::menu::{Menu, MenuItemBuilder};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 
+const MAX_CLIP_SIZE: usize = 50 * 1024 * 1024;
+
 /// 关闭桌宠主窗口（前端右键菜单调用）。
 #[tauri::command]
 fn close_pet_window(window: WebviewWindow) -> Result<(), String> {
@@ -74,6 +76,15 @@ fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// bytes 是二进制文件流（即 JavaScript 中的 ArrayBuffer 转换而来的 Uint8Array）。
 #[tauri::command]
 fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) -> Result<String, String> {
+    validate_clip_id(&id)?;
+    if bytes.len() > MAX_CLIP_SIZE {
+        return Err(format!(
+            "文件太大：{:.1} MB，上限 {} MB",
+            bytes.len() as f64 / 1024.0 / 1024.0,
+            MAX_CLIP_SIZE / 1024 / 1024,
+        ));
+    }
+
     let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
     let custom_clips_dir = app_data.join("custom_clips");
     std::fs::create_dir_all(&custom_clips_dir).map_err(|e| e.to_string())?;
@@ -90,6 +101,8 @@ fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) ->
 /// 删除自定义视频素材。
 #[tauri::command]
 fn delete_custom_clip(app_handle: tauri::AppHandle, id: String) -> Result<(), String> {
+    validate_clip_id(&id)?;
+
     let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
     let file_path = app_data.join("custom_clips").join(format!("{}.webm", id));
     if file_path.exists() {
@@ -129,6 +142,25 @@ fn get_custom_clips(app_handle: tauri::AppHandle) -> Result<HashMap<String, Stri
         }
     }
     Ok(map)
+}
+
+fn validate_clip_id(id: &str) -> Result<(), String> {
+    if id.is_empty() {
+        return Err("动作 ID 不能为空".into());
+    }
+    if id.len() > 64 {
+        return Err("动作 ID 过长（上限 64 字符）".into());
+    }
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(format!(
+            "动作 ID 包含非法字符：'{}'（仅允许字母、数字、下划线、连字符）",
+            id,
+        ));
+    }
+    Ok(())
 }
 
 fn main() {

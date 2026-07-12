@@ -39,26 +39,64 @@
 
     <!-- 设置面板窗口入口（在路由匹配到 page=settings 时展示） -->
     <div id="settings-root" class="settings-container" hidden>
+      <!-- 自定义标题栏：替代系统原生标题栏，可跟随主题着色 -->
+      <div class="app-titlebar" data-tauri-drag-region>
+        <span class="titlebar-title" data-tauri-drag-region>桌宠设置 · 素材库</span>
+        <div class="titlebar-controls">
+          <button type="button" id="tb-minimize" class="titlebar-btn" title="最小化" aria-label="最小化">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <rect x="0" y="4.5" width="10" height="1" fill="currentColor" />
+            </svg>
+          </button>
+          <button type="button" id="tb-maximize" class="titlebar-btn" title="最大化" aria-label="最大化">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" />
+            </svg>
+          </button>
+          <button type="button" id="tb-close" class="titlebar-btn titlebar-btn-close" title="关闭" aria-label="关闭">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" stroke-width="1.1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 标题栏下方：侧栏 + 主内容的横向布局 -->
+      <div class="settings-body">
       <!-- 左侧边栏 -->
       <aside class="settings-sidebar">
         <div class="sidebar-brand">
-          <span class="brand-icon">🐈</span>
+          <span class="brand-icon">DP</span>
           <span class="brand-text">DeskPet 设置</span>
         </div>
         <nav class="sidebar-nav">
           <button class="nav-item active" data-tab="assets">
-            <span class="nav-icon">🎞️</span>
+            <span class="nav-icon">▦</span>
             <span class="nav-text">动作素材库</span>
           </button>
           <button class="nav-item" data-tab="general">
-            <span class="nav-icon">⚙️</span>
+            <span class="nav-icon">⚙</span>
             <span class="nav-text">基本运行设置</span>
           </button>
           <button class="nav-item" data-tab="about">
-            <span class="nav-icon">ℹ️</span>
+            <span class="nav-icon">i</span>
             <span class="nav-text">关于 DeskPet</span>
           </button>
         </nav>
+        <div class="sidebar-footer">
+          <span class="theme-label">界面主题</span>
+          <div class="theme-switch" role="group" aria-label="界面主题">
+            <button type="button" data-theme="light" title="浅色主题" aria-label="浅色主题">
+              ☀
+            </button>
+            <button type="button" data-theme="system" title="跟随系统" aria-label="跟随系统">
+              ◐
+            </button>
+            <button type="button" data-theme="dark" title="深色主题" aria-label="深色主题">
+              ☾
+            </button>
+          </div>
+        </div>
       </aside>
 
       <!-- 右侧主内容区 -->
@@ -68,11 +106,11 @@
           <header class="settings-header">
             <div class="title-bar">
               <h1>桌宠动作素材库</h1>
-              <span class="badge">Tauri v2 Power</span>
+              <span class="badge">WEBM</span>
             </div>
-            <p class="subtitle">在这里您可以上传自定义的 WebM 格式透明视频，替换或丰富猫咪的动作。</p>
+            <p class="subtitle">管理桌宠使用的透明视频素材。</p>
           </header>
-          
+
           <div class="actions-grid" id="actions-grid">
             <!-- 卡片由 JS 动态生成 -->
           </div>
@@ -84,29 +122,29 @@
             <h1>基本运行设置</h1>
             <p class="subtitle">配置桌宠的基本运行属性与调试选项。</p>
           </header>
-          
+
           <div class="settings-form">
             <!-- 性格切换 -->
             <div class="settings-group">
-              <label class="group-title">🐱 猫咪性格行为</label>
+              <label class="group-title">猫咪性格行为</label>
               <p class="group-desc">性格会直接影响猫咪在桌面上的随机行为触发和活力水平。</p>
               <div class="radio-options">
                 <label class="option-label">
-                  <input type="radio" name="personality" value="lazy">
+                  <input type="radio" name="personality" value="lazy" />
                   <div class="option-card-content">
                     <span class="option-title">懒猫</span>
                     <span class="option-desc">活力较低，更爱原地坐着、打瞌睡或舔爪子。</span>
                   </div>
                 </label>
                 <label class="option-label">
-                  <input type="radio" name="personality" value="curious">
+                  <input type="radio" name="personality" value="curious" />
                   <div class="option-card-content">
                     <span class="option-title">好奇</span>
                     <span class="option-desc">活力极高，特别喜欢在屏幕底部漫步。</span>
                   </div>
                 </label>
                 <label class="option-label">
-                  <input type="radio" name="personality" value="aloof">
+                  <input type="radio" name="personality" value="aloof" />
                   <div class="option-card-content">
                     <span class="option-title">高冷</span>
                     <span class="option-desc">中等活力，偶尔漫步，性格沉稳。</span>
@@ -117,20 +155,22 @@
 
             <!-- 其他配置 -->
             <div class="settings-group">
-              <label class="group-title">💻 窗口与显示选项</label>
+              <label class="group-title">窗口与显示选项</label>
               <div class="checkbox-options">
                 <label class="check-option">
-                  <input type="checkbox" id="chk-always-on-top">
+                  <input type="checkbox" id="chk-always-on-top" />
                   <div class="option-text">
                     <span class="option-title">窗口保持置顶</span>
                     <span class="option-desc">勾选后，桌宠猫咪将始终显示在所有窗口的最上层。</span>
                   </div>
                 </label>
                 <label class="check-option">
-                  <input type="checkbox" id="chk-show-debug">
+                  <input type="checkbox" id="chk-show-debug" />
                   <div class="option-text">
                     <span class="option-title">显示状态调试面板</span>
-                    <span class="option-desc">开启后，桌宠左上方将渲染实时能量、活力和当前播放动作参数。</span>
+                    <span class="option-desc"
+                      >开启后，桌宠左上方将渲染实时能量、活力和当前播放动作参数。</span
+                    >
                   </div>
                 </label>
               </div>
@@ -144,12 +184,12 @@
             <h1>关于 DeskPet</h1>
             <p class="subtitle">桌面宠物项目版本信息与技术规格。</p>
           </header>
-          
+
           <div class="about-card">
-            <div class="about-logo">🐈‍⬛</div>
-            <h3>DeskPet 桌面写实桌宠</h3>
-            <p class="about-desc">基于高质量透明视频素材、高性能状态机与 Rust 后端引擎开发的桌面小宠物。</p>
-            
+            <div class="about-logo">DP</div>
+            <h3>DeskPet</h3>
+            <p class="about-desc">基于透明视频素材、行为状态机与 Rust 后端的桌面宠物。</p>
+
             <div class="info-list">
               <div class="info-row">
                 <span class="info-label">应用版本</span>
@@ -164,7 +204,7 @@
                 <span class="info-value">Node.js ES Module / Rust 2021</span>
               </div>
             </div>
-            
+
             <div class="tech-stack-badges">
               <span class="t-badge">Tauri 2.x</span>
               <span class="t-badge">Vite 6.x</span>
@@ -174,6 +214,7 @@
           </div>
         </section>
       </main>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

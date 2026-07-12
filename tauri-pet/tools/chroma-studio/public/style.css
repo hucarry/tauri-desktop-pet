@@ -1,0 +1,271 @@
+:root {
+  color-scheme: dark;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  background: #161714;
+  color: #f4f1e8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
+    #161714;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  border: 1px solid #5d6f58;
+  background: #273326;
+  color: #f4f1e8;
+  border-radius: 6px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #344533;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.primary {
+  border-color: #83b86b;
+  background: #3f6f37;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  min-height: 100vh;
+  padding: 18px;
+}
+
+.workspace,
+.panel {
+  border: 1px solid #34392f;
+  background: #1d211b;
+  border-radius: 8px;
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  border-bottom: 1px solid #34392f;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 14px;
+  color: #d8d0bd;
+}
+
+p,
+span,
+pre {
+  color: #beb6a4;
+}
+
+#health {
+  margin-top: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field.wide {
+  padding: 18px;
+}
+
+.field.inline {
+  grid-template-columns: 1fr 64px;
+  align-items: center;
+}
+
+input,
+select {
+  width: 100%;
+  border: 1px solid #3d4438;
+  background: #111410;
+  color: #f4f1e8;
+  border-radius: 6px;
+  min-height: 40px;
+  padding: 8px 10px;
+}
+
+input[type="color"] {
+  padding: 3px;
+}
+
+input[type="range"] {
+  padding: 0;
+}
+
+.preview {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  margin: 0 18px 18px;
+  border: 1px solid #34392f;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #222;
+  background-image:
+    linear-gradient(45deg, #2f322d 25%, transparent 25%),
+    linear-gradient(-45deg, #2f322d 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2f322d 75%),
+    linear-gradient(-45deg, transparent 75%, #2f322d 75%);
+  background-position:
+    0 0,
+    0 10px,
+    10px -10px,
+    -10px 0;
+  background-size: 20px 20px;
+}
+
+.preview img {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.preview img.visible {
+  display: block;
+}
+
+#previewEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #dbd5c7;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 18px 18px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.group {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #34392f;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid #3d4438;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented.vertical {
+  grid-template-columns: 1fr;
+}
+
+.segmented label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: #141813;
+}
+
+.segmented label + label {
+  border-left: 1px solid #3d4438;
+}
+
+.segmented.vertical label + label {
+  border-top: 1px solid #3d4438;
+  border-left: 0;
+}
+
+.segmented input {
+  width: 16px;
+  min-height: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+pre {
+  min-height: 140px;
+  margin: 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+  background: #111410;
+  border: 1px solid #34392f;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    max-height: none;
+  }
+}

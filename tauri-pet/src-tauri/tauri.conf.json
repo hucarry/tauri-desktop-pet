@@ -25,6 +25,19 @@
         "shadow": false,
         "skipTaskbar": true,
         "backgroundColor": "#00000000"
+      },
+      {
+        "label": "settings",
+        "create": false,
+        "url": "index.html",
+        "title": "桌宠设置 - 素材库",
+        "width": 850,
+        "height": 600,
+        "minWidth": 640,
+        "minHeight": 480,
+        "resizable": true,
+        "decorations": false,
+        "backgroundColor": "#f8f5f0"
       }
     ],
     "security": {

@@ -1,11 +1,11 @@
 // 防止 Windows release 构建时弹出额外的控制台窗口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::collections::HashMap;
 use serde::Serialize;
-use tauri::{Emitter, Manager, WebviewWindow};
+use std::collections::HashMap;
 use tauri::menu::{Menu, MenuItemBuilder};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, WebviewWindow};
 
 const MAX_CLIP_SIZE: usize = 50 * 1024 * 1024;
 
@@ -23,6 +23,44 @@ fn set_cursor_passthrough(window: WebviewWindow, enable: bool) -> Result<(), Str
     window
         .set_ignore_cursor_events(enable)
         .map_err(|e| e.to_string())
+}
+
+/// 让 Windows 原生标题栏跟随设置页面的暖色明暗主题。
+#[tauri::command]
+fn set_settings_titlebar_theme(window: WebviewWindow, dark: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+        };
+
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+        // COLORREF 的字节顺序是 0x00BBGGRR。
+        let (caption, text, border): (u32, u32, u32) = if dark {
+            (0x001f2429, 0x00e7eef6, 0x00424c59)
+        } else {
+            (0x00f0f5f8, 0x00383d49, 0x00d4dde6)
+        };
+
+        for (attribute, color) in [
+            (DWMWA_CAPTION_COLOR, caption),
+            (DWMWA_TEXT_COLOR, text),
+            (DWMWA_BORDER_COLOR, border),
+        ] {
+            unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    attribute,
+                    &color as *const u32 as *const c_void,
+                    std::mem::size_of::<u32>() as u32,
+                )
+                .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+
+    Ok(())
 }
 
 /// 鼠标在窗口客户区中的位置（CSS 像素），以及窗口客户区尺寸。
@@ -57,17 +95,17 @@ fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
         let _ = window.show();
         let _ = window.set_focus();
     } else {
-        let _window = tauri::WebviewWindowBuilder::new(
-            &app_handle,
-            "settings",
-            tauri::WebviewUrl::App("index.html?page=settings".into()),
-        )
-        .title("桌宠设置 - 素材库")
-        .inner_size(850.0, 600.0)
-        .resizable(true)
-        .decorations(true)
-        .build()
-        .map_err(|e| e.to_string())?;
+        let config = app_handle
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|config| config.label == "settings")
+            .ok_or_else(|| "找不到设置窗口配置".to_string())?;
+        let _window = tauri::WebviewWindowBuilder::from_config(&app_handle, config)
+            .map_err(|e| e.to_string())?
+            .build()
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -75,7 +113,11 @@ fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// 保存自定义视频素材。
 /// bytes 是二进制文件流（即 JavaScript 中的 ArrayBuffer 转换而来的 Uint8Array）。
 #[tauri::command]
-fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) -> Result<String, String> {
+fn save_custom_clip(
+    app_handle: tauri::AppHandle,
+    id: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
     validate_clip_id(&id)?;
     if bytes.len() > MAX_CLIP_SIZE {
         return Err(format!(
@@ -85,16 +127,19 @@ fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) ->
         ));
     }
 
-    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let custom_clips_dir = app_data.join("custom_clips");
     std::fs::create_dir_all(&custom_clips_dir).map_err(|e| e.to_string())?;
-    
+
     let file_path = custom_clips_dir.join(format!("{}.webm", id));
     std::fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
-    
+
     // 通知所有窗口素材有更新
     let _ = app_handle.emit("custom-clip-updated", ());
-    
+
     Ok(file_path.to_string_lossy().to_string())
 }
 
@@ -103,15 +148,18 @@ fn save_custom_clip(app_handle: tauri::AppHandle, id: String, bytes: Vec<u8>) ->
 fn delete_custom_clip(app_handle: tauri::AppHandle, id: String) -> Result<(), String> {
     validate_clip_id(&id)?;
 
-    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let file_path = app_data.join("custom_clips").join(format!("{}.webm", id));
     if file_path.exists() {
         std::fs::remove_file(file_path).map_err(|e| e.to_string())?;
     }
-    
+
     // 通知所有窗口素材有更新
     let _ = app_handle.emit("custom-clip-updated", ());
-    
+
     Ok(())
 }
 
@@ -119,12 +167,15 @@ fn delete_custom_clip(app_handle: tauri::AppHandle, id: String) -> Result<(), St
 #[tauri::command]
 fn get_custom_clips(app_handle: tauri::AppHandle) -> Result<HashMap<String, String>, String> {
     let mut map = HashMap::new();
-    let app_data = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let custom_clips_dir = app_data.join("custom_clips");
     if !custom_clips_dir.exists() {
         return Ok(map);
     }
-    
+
     if let Ok(entries) = std::fs::read_dir(custom_clips_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -168,6 +219,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             close_pet_window,
             set_cursor_passthrough,
+            set_settings_titlebar_theme,
             get_cursor_in_window,
             open_settings_window,
             save_custom_clip,

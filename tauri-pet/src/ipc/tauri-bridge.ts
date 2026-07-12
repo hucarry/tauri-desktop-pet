@@ -32,6 +32,15 @@ export async function setCursorPassthrough(enable: boolean): Promise<void> {
   }
 }
 
+/** 同步 Windows 原生标题栏与设置页面主题。其他平台会安全忽略。 */
+export async function setSettingsTitlebarTheme(dark: boolean): Promise<void> {
+  try {
+    await invoke('set_settings_titlebar_theme', { dark })
+  } catch (err) {
+    console.warn('[ipc] set_settings_titlebar_theme failed:', err)
+  }
+}
+
 /**
  * 启动窗口拖拽。
  * 在 mousedown 时调用，Tauri 会接管鼠标事件直到 mouseup。

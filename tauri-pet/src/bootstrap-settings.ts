@@ -1,10 +1,43 @@
 import { emit, listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ACTIONS } from '@pet/actions'
-import type { Action } from '@pet/types'
-import { deleteCustomClip, saveCustomClip } from '@ipc/tauri-bridge'
+import type { Action, AnchorPose, Category } from '@pet/types'
+import { deleteCustomClip, saveCustomClip, setSettingsTitlebarTheme } from '@ipc/tauri-bridge'
 import { loadCustomClipMap, type CustomClipMap } from './custom-clips'
 import { $ } from './dom'
 import { settings } from './settings'
+import type { SettingsTheme } from './settings'
+import './settings-ui.css'
+
+const ACTION_NAMES: Record<string, string> = {
+  idle_sit_loop: '静坐待机',
+  idle_lay_loop: '趴卧待机',
+  lick_paw: '舔爪',
+  look_around: '四处张望',
+  stand_idle: '站立待机',
+  walk_step: '桌面漫步',
+  look_at_user: '注视主人',
+  yawn: '打哈欠',
+  doze: '打盹',
+  sleep_loop: '熟睡',
+}
+
+const CATEGORY_NAMES: Record<Category, string> = {
+  active: '活跃',
+  calm: '平静',
+  sleepy: '困倦',
+}
+
+const POSE_NAMES: Record<AnchorPose, string> = {
+  sit: '坐姿',
+  lay: '趴卧',
+  curl: '蜷卧',
+  stand: '站姿',
+}
+
+function getActionName(action: Action): string {
+  return ACTION_NAMES[action.id] ?? action.id
+}
 
 export async function bootstrapSettings(): Promise<void> {
   document.body.classList.add('settings-active')
@@ -13,9 +46,65 @@ export async function bootstrapSettings(): Promise<void> {
   const settingsRoot = $<HTMLDivElement>('settings-root')
   settingsRoot.hidden = false
 
+  bindTitlebar()
+  bindTheme(settingsRoot)
   bindTabs(settingsRoot)
   await bindRuntimeSettings(settingsRoot)
   await bindActionLibrary()
+}
+
+function bindTitlebar(): void {
+  const win = getCurrentWindow()
+  const minimizeBtn = document.getElementById('tb-minimize')
+  const maximizeBtn = document.getElementById('tb-maximize')
+  const closeBtn = document.getElementById('tb-close')
+
+  minimizeBtn?.addEventListener('click', () => {
+    void win.minimize()
+  })
+  maximizeBtn?.addEventListener('click', () => {
+    void win.toggleMaximize()
+  })
+  closeBtn?.addEventListener('click', () => {
+    void win.close()
+  })
+}
+
+function bindTheme(settingsRoot: HTMLElement): void {
+  const buttons = settingsRoot.querySelectorAll<HTMLButtonElement>('[data-theme]')
+  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+  let selectedTheme = settings.get('theme')
+
+  const applyTheme = (theme: SettingsTheme, animate = false): void => {
+    selectedTheme = theme
+    const resolvedTheme = theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme
+    document.documentElement.dataset.settingsTheme = resolvedTheme
+    document.documentElement.style.colorScheme = resolvedTheme
+    void setSettingsTitlebarTheme(resolvedTheme === 'dark')
+    buttons.forEach(button => {
+      const active = button.dataset.theme === theme
+      button.classList.toggle('active', active)
+      button.setAttribute('aria-pressed', String(active))
+    })
+
+    if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('theme-transition')
+      window.setTimeout(() => document.documentElement.classList.remove('theme-transition'), 240)
+    }
+  }
+
+  applyTheme(selectedTheme)
+  buttons.forEach(button => {
+    button.addEventListener('click', () => {
+      const theme = button.dataset.theme as SettingsTheme
+      settings.set('theme', theme)
+      applyTheme(theme, true)
+    })
+  })
+
+  systemTheme.addEventListener('change', () => {
+    if (selectedTheme === 'system') applyTheme('system', true)
+  })
 }
 
 function bindTabs(settingsRoot: HTMLElement): void {
@@ -25,12 +114,21 @@ function bindTabs(settingsRoot: HTMLElement): void {
   navItems.forEach(item => {
     item.addEventListener('click', () => {
       const tabName = item.dataset.tab
+      if (item.classList.contains('active')) return
       navItems.forEach(n => n.classList.remove('active'))
       item.classList.add('active')
 
       sections.forEach(sec => {
         sec.hidden = sec.id !== `tab-${tabName}`
       })
+
+      const activeSection = settingsRoot.querySelector<HTMLElement>(`#tab-${tabName}`)
+      if (activeSection && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        activeSection.animate([{ opacity: 0.25 }, { opacity: 1 }], {
+          duration: 150,
+          easing: 'ease-out',
+        })
+      }
     })
   })
 }
@@ -134,6 +232,7 @@ function createActionCard(
 
   const card = document.createElement('div')
   card.className = 'action-card'
+  card.dataset.category = action.category
   card.appendChild(createCardHeader(action, status.text, status.className))
   card.appendChild(createPreview(clipUrl))
   card.appendChild(createCardActions(action, isCustom, onChanged))
@@ -149,11 +248,12 @@ function getClipStatus(isCustom: boolean, isMissing: boolean): { text: string; c
 function createCardHeader(action: Action, statusText: string, statusClass: string): HTMLElement {
   const idSpan = document.createElement('span')
   idSpan.className = 'action-id'
-  idSpan.textContent = action.id
+  idSpan.textContent = getActionName(action)
+  idSpan.title = `动作 ID：${action.id}`
 
   const categorySpan = document.createElement('span')
   categorySpan.className = 'action-category'
-  categorySpan.textContent = `分类: ${action.category} | 起始姿态: ${action.startPose}`
+  categorySpan.textContent = `${CATEGORY_NAMES[action.category]} · ${POSE_NAMES[action.startPose]}起始`
 
   const infoDiv = document.createElement('div')
   infoDiv.className = 'action-info'
@@ -189,7 +289,7 @@ function createPreview(clipUrl: string | undefined): HTMLElement {
   placeholder.className = 'preview-placeholder'
 
   const icon = document.createElement('span')
-  icon.textContent = '📷'
+  icon.textContent = 'WEBM'
 
   placeholder.append(icon, document.createTextNode('暂无素材，请上传 WebM'))
   previewDiv.appendChild(placeholder)
@@ -233,7 +333,7 @@ function createCardActions(action: Action, isCustom: boolean, onChanged: () => v
     resetBtn.className = 'btn-reset'
     resetBtn.textContent = '恢复默认'
     resetBtn.addEventListener('click', async () => {
-      if (!confirm(`确定要恢复 ${action.id} 的默认素材吗？`)) return
+      if (!confirm(`确定要恢复“${getActionName(action)}”的默认素材吗？`)) return
       await deleteCustomClip(action.id)
       onChanged()
     })

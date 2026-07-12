@@ -1,0 +1,662 @@
+/* Modern settings surface. Loaded only by the settings window. */
+html[data-settings-theme='light'] body.settings-active {
+  --ui-bg: #f8f5f0;
+  --ui-sidebar: #efede7;
+  --ui-surface: #fffaf5;
+  --ui-surface-raised: #fffdf9;
+  --ui-input: #f1ede7;
+  --ui-text: #493d38;
+  --ui-muted: #8d817a;
+  --ui-line: #e6ddd4;
+  --ui-accent: #ed7b59;
+  --ui-accent-strong: #c85231;
+  --ui-accent-soft: rgba(237, 123, 89, 0.14);
+  --ui-teal: #829b57;
+  --ui-teal-soft: rgba(130, 155, 87, 0.14);
+  --ui-gold: #bd8b3d;
+  --ui-gold-soft: rgba(189, 139, 61, 0.13);
+  --ui-danger: #d95f5f;
+  --ui-shadow: 0 14px 34px rgba(111, 78, 57, 0.08);
+}
+
+html[data-settings-theme='dark'] body.settings-active {
+  --ui-bg: #29241f;
+  --ui-sidebar: #332c26;
+  --ui-surface: #3b332d;
+  --ui-surface-raised: #463c34;
+  --ui-input: #302a25;
+  --ui-text: #f6eee7;
+  --ui-muted: #b9aaa0;
+  --ui-line: #594c42;
+  --ui-accent: #f18a67;
+  --ui-accent-strong: #ffa07f;
+  --ui-accent-soft: rgba(241, 138, 103, 0.15);
+  --ui-teal: #b2c783;
+  --ui-teal-soft: rgba(178, 199, 131, 0.14);
+  --ui-gold: #dfb96e;
+  --ui-gold-soft: rgba(223, 185, 110, 0.14);
+  --ui-danger: #f09292;
+  --ui-shadow: 0 16px 42px rgba(24, 16, 11, 0.22);
+}
+
+html.theme-transition body.settings-active,
+html.theme-transition body.settings-active * {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+}
+
+body.settings-active {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+body.settings-active .settings-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  color: var(--ui-text);
+  background: var(--ui-bg);
+}
+
+/* 标题栏下方的侧栏 + 内容横向布局，占满剩余高度 */
+body.settings-active .settings-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 自定义标题栏 —— 颜色跟随主题变量，想改就改这里 */
+body.settings-active .app-titlebar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 38px;
+  padding-left: 14px;
+  background: var(--ui-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.settings-active .titlebar-title {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+
+body.settings-active .titlebar-controls {
+  display: flex;
+  align-self: stretch;
+}
+
+body.settings-active .titlebar-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+body.settings-active .titlebar-btn:hover {
+  color: var(--ui-text);
+  background: var(--ui-accent-soft);
+}
+
+body.settings-active .titlebar-btn-close:hover {
+  color: #fff;
+  background: var(--ui-danger);
+}
+
+body.settings-active .settings-sidebar {
+  width: clamp(190px, 24vw, 224px);
+  padding: 22px 14px 16px;
+  gap: 28px;
+  background: var(--ui-sidebar);
+  border-color: var(--ui-line);
+}
+
+body.settings-active .sidebar-brand {
+  padding: 0 10px;
+}
+
+body.settings-active .brand-icon {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ui-surface-raised);
+  background: var(--ui-accent);
+  box-shadow: 0 5px 14px var(--ui-accent-soft);
+}
+
+body.settings-active .brand-text,
+body.settings-active .settings-header h1,
+body.settings-active .group-title,
+body.settings-active .option-title,
+body.settings-active .action-id,
+body.settings-active .info-value,
+body.settings-active .about-card h3 {
+  color: var(--ui-text);
+}
+
+body.settings-active .sidebar-nav {
+  gap: 6px;
+}
+
+body.settings-active .nav-item {
+  position: relative;
+  min-height: 42px;
+  padding: 9px 11px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ui-muted);
+  background: transparent;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    transform 90ms ease;
+}
+
+body.settings-active .nav-item::after {
+  position: absolute;
+  top: 9px;
+  right: 0;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ui-accent);
+  content: '';
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+body.settings-active .nav-item:hover {
+  color: var(--ui-text);
+  background: var(--ui-teal-soft);
+}
+
+body.settings-active .nav-item:active,
+body.settings-active .theme-switch button:active,
+body.settings-active .btn-upload-label:active,
+body.settings-active .btn-reset:active {
+  transform: scale(0.97);
+}
+
+body.settings-active .nav-item.active {
+  color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+
+body.settings-active .nav-item.active::after {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+body.settings-active .nav-icon {
+  color: currentColor;
+}
+
+body.settings-active .sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 0 8px;
+}
+
+body.settings-active .theme-label {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+
+body.settings-active .theme-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-input);
+}
+
+body.settings-active .theme-switch button {
+  display: grid;
+  min-width: 0;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ui-muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 90ms ease;
+}
+
+body.settings-active .theme-switch button:hover {
+  color: var(--ui-text);
+}
+
+body.settings-active .theme-switch button.active {
+  color: var(--ui-accent-strong);
+  background: var(--ui-surface-raised);
+  box-shadow: 0 2px 8px rgba(32, 67, 57, 0.1);
+}
+
+body.settings-active .settings-content {
+  width: auto;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: clamp(26px, 5vw, 52px) clamp(22px, 5vw, 62px) 64px;
+}
+
+body.settings-active .tab-section {
+  animation: none;
+}
+
+body.settings-active .tab-section[hidden] {
+  display: none;
+}
+
+body.settings-active .settings-header {
+  position: relative;
+  margin-bottom: 26px;
+  padding: 0 0 20px 16px;
+  border-color: var(--ui-line);
+}
+
+body.settings-active .settings-header::before {
+  position: absolute;
+  top: 2px;
+  bottom: 20px;
+  left: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--ui-accent);
+  content: '';
+}
+
+body.settings-active .settings-header h1 {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 700;
+}
+
+body.settings-active .subtitle,
+body.settings-active .group-desc,
+body.settings-active .option-desc,
+body.settings-active .action-category,
+body.settings-active .about-desc,
+body.settings-active .info-label {
+  color: var(--ui-muted);
+}
+
+body.settings-active .badge {
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-teal);
+  background: var(--ui-teal-soft);
+}
+
+body.settings-active .actions-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: clamp(12px, 2vw, 18px);
+}
+
+body.settings-active .action-card {
+  position: relative;
+  gap: 12px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+body.settings-active .action-card::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--ui-teal);
+  content: '';
+  opacity: 0.75;
+}
+
+body.settings-active .action-card[data-category='active']::before {
+  background: var(--ui-accent);
+}
+
+body.settings-active .action-card[data-category='sleepy']::before {
+  background: var(--ui-gold);
+}
+
+body.settings-active .action-card:hover {
+  border-color: var(--ui-teal);
+  background: var(--ui-surface-raised);
+  box-shadow: 0 18px 40px rgba(34, 72, 62, 0.13);
+  transform: translateY(-2px);
+}
+
+body.settings-active .status-badge {
+  border: 0;
+  border-radius: 5px;
+}
+
+body.settings-active .status-badge.builtin {
+  color: var(--ui-teal);
+  background: var(--ui-teal-soft);
+}
+
+body.settings-active .status-badge.custom {
+  color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+
+body.settings-active .status-badge.missing {
+  color: var(--ui-danger);
+  background: rgba(200, 86, 86, 0.1);
+}
+
+body.settings-active .preview-container {
+  min-height: 144px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ui-input);
+}
+
+body.settings-active .preview-placeholder {
+  color: var(--ui-muted);
+}
+
+body.settings-active .preview-placeholder span {
+  border-color: var(--ui-line);
+  color: var(--ui-accent-strong);
+}
+
+body.settings-active .btn-upload-label,
+body.settings-active .btn-reset {
+  border-radius: 8px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 90ms ease;
+}
+
+body.settings-active .btn-upload-label {
+  color: var(--ui-surface-raised);
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+
+body.settings-active .btn-upload-label:hover {
+  background: var(--ui-accent-strong);
+  border-color: var(--ui-accent-strong);
+}
+
+body.settings-active .btn-reset {
+  color: var(--ui-danger);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, transparent);
+}
+
+body.settings-active .settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(230px, 0.75fr);
+  align-items: start;
+  max-width: none;
+  gap: clamp(20px, 4vw, 42px);
+}
+
+body.settings-active .settings-group {
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.settings-active .group-title {
+  font-size: 15px;
+}
+
+body.settings-active .radio-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 4px;
+}
+
+body.settings-active .checkbox-options {
+  gap: 9px;
+  margin-top: 4px;
+}
+
+body.settings-active .option-label,
+body.settings-active .check-option {
+  border: 1px solid var(--ui-line);
+  border-radius: 11px;
+  background: var(--ui-surface);
+  box-shadow: none;
+}
+
+body.settings-active .option-label {
+  position: relative;
+  min-height: 126px;
+  flex-direction: column;
+  padding: 14px;
+}
+
+body.settings-active .option-label:hover,
+body.settings-active .check-option:hover {
+  border-color: var(--ui-teal);
+  background: var(--ui-surface-raised);
+}
+
+body.settings-active .option-label:has(input:checked) {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+
+body.settings-active .option-label:has(input[value='curious']:checked) {
+  border-color: var(--ui-teal);
+  background: var(--ui-teal-soft);
+}
+
+body.settings-active .option-label:has(input[value='aloof']:checked) {
+  border-color: var(--ui-gold);
+  background: var(--ui-gold-soft);
+}
+
+body.settings-active .option-label input[type='radio'] {
+  width: 15px;
+  height: 15px;
+  margin: 0 0 8px;
+  accent-color: var(--ui-accent);
+}
+
+body.settings-active .option-card-content {
+  gap: 6px;
+}
+
+body.settings-active .check-option {
+  min-height: 66px;
+  align-items: center;
+  padding: 12px 13px;
+}
+
+body.settings-active .check-option input[type='checkbox'] {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 21px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-input);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+body.settings-active .check-option input[type='checkbox']::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--ui-muted);
+  content: '';
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease;
+}
+
+body.settings-active .check-option input[type='checkbox']:checked {
+  border-color: var(--ui-teal);
+  background: var(--ui-teal);
+}
+
+body.settings-active .check-option input[type='checkbox']:checked::after {
+  background: var(--ui-surface-raised);
+  transform: translateX(15px);
+}
+
+body.settings-active .about-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  max-width: 880px;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  text-align: left;
+}
+
+body.settings-active .about-logo {
+  grid-row: 1 / 5;
+  width: 54px;
+  height: 54px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--ui-surface-raised);
+  background: var(--ui-accent);
+}
+
+body.settings-active .info-list {
+  max-width: none;
+  border-color: var(--ui-line);
+}
+
+body.settings-active .t-badge {
+  border: 0;
+  border-radius: 6px;
+  color: var(--ui-teal);
+  background: var(--ui-teal-soft);
+}
+
+body.settings-active .settings-content::-webkit-scrollbar-thumb {
+  border-color: var(--ui-bg);
+  background: var(--ui-line);
+}
+
+@media (max-width: 940px) {
+  body.settings-active .settings-form {
+    grid-template-columns: 1fr;
+  }
+
+  body.settings-active .radio-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  body.settings-active .settings-container {
+    display: block;
+    overflow-y: auto;
+  }
+
+  body.settings-active .settings-sidebar {
+    width: 100%;
+    padding: 13px;
+    gap: 12px;
+  }
+
+  body.settings-active .sidebar-brand {
+    display: none;
+  }
+
+  body.settings-active .sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  body.settings-active .nav-item {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  body.settings-active .sidebar-footer {
+    position: absolute;
+    top: 13px;
+    right: 13px;
+    width: 112px;
+    padding: 0;
+  }
+
+  body.settings-active .theme-label {
+    display: none;
+  }
+
+  body.settings-active .settings-content {
+    padding: 24px 16px 40px;
+    overflow: visible;
+  }
+
+  body.settings-active .radio-options {
+    grid-template-columns: 1fr;
+  }
+
+  body.settings-active .option-label {
+    min-height: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.settings-active *,
+  body.settings-active *::before,
+  body.settings-active *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

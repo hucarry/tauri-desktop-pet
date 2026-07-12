@@ -14,6 +14,7 @@
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write 'src/**/*.{ts,css,html}'",
     "format:check": "prettier --check 'src/**/*.{ts,css,html}'",
+    "studio": "node tools/chroma-studio/server.mjs",
     "changelog": "conventional-changelog -p angular -i ../../CHANGELOG.md -s",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

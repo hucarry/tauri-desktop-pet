@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeskPet Chroma Studio</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <h1>DeskPet Chroma Studio</h1>
+            <p id="health">正在检查 FFmpeg...</p>
+          </div>
+          <button id="chooseFile" type="button">选择视频</button>
+          <input id="fileInput" type="file" accept="video/*,.mov,.mkv,.webm,.avi" hidden />
+        </header>
+
+        <label class="field wide">
+          <span>输入视频路径</span>
+          <input id="inputPath" type="text" placeholder="D:\素材\cat-green.mp4" />
+        </label>
+
+        <div class="preview">
+          <img id="previewImage" alt="" />
+          <div id="previewEmpty">选择视频后生成预览帧</div>
+        </div>
+
+        <div class="actions">
+          <button id="previewButton" type="button">预览抠像</button>
+          <button id="exportButton" type="button" class="primary">导出 WebM</button>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="group">
+          <h2>素材</h2>
+          <div class="segmented">
+            <label><input type="radio" name="sourceMode" value="green" checked />绿幕</label>
+            <label><input type="radio" name="sourceMode" value="alpha" />已透明</label>
+          </div>
+          <label class="field">
+            <span>输出名称</span>
+            <input id="name" type="text" value="idle_sit_loop" />
+          </label>
+          <label class="field">
+            <span>用途</span>
+            <select id="kind">
+              <option value="clip">动作 clips</option>
+              <option value="bridge">过渡 bridges</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="group" id="greenOptions">
+          <h2>绿幕参数</h2>
+          <label class="field inline">
+            <span>颜色</span>
+            <input id="keyColor" type="color" value="#00ff00" />
+          </label>
+          <label class="field">
+            <span>相似度 <b id="similarityValue">0.18</b></span>
+            <input id="similarity" type="range" min="0.01" max="0.6" step="0.01" value="0.18" />
+          </label>
+          <label class="field">
+            <span>边缘柔化 <b id="blendValue">0.08</b></span>
+            <input id="blend" type="range" min="0" max="0.3" step="0.01" value="0.08" />
+          </label>
+        </div>
+
+        <div class="group">
+          <h2>构图</h2>
+          <div class="segmented vertical">
+            <label><input type="radio" name="fitMode" value="none" />保持原尺寸</label>
+            <label><input type="radio" name="fitMode" value="crop" checked />自动按 alpha 裁剪</label>
+            <label><input type="radio" name="fitMode" value="normalize" />归一化到画布</label>
+          </div>
+          <div id="normalizeOptions" class="grid hidden">
+            <label class="field">
+              <span>目标高度</span>
+              <input id="targetHeight" type="number" value="600" min="2" step="2" />
+            </label>
+            <label class="field">
+              <span>画布宽</span>
+              <input id="canvasWidth" type="number" value="720" min="2" step="2" />
+            </label>
+            <label class="field">
+              <span>画布高</span>
+              <input id="canvasHeight" type="number" value="720" min="2" step="2" />
+            </label>
+          </div>
+        </div>
+
+        <div class="group">
+          <h2>编码</h2>
+          <label class="field">
+            <span>CRF <b id="crfValue">26</b></span>
+            <input id="crf" type="range" min="12" max="42" step="1" value="26" />
+          </label>
+          <label class="field">
+            <span>预览时间点（秒）</span>
+            <input id="frameTime" type="number" value="0" min="0" step="0.1" />
+          </label>
+        </div>
+
+        <pre id="log"></pre>
+      </aside>
+    </main>
+    <script type="module" src="/assets/app.js"></script>
+  </body>
+</html>

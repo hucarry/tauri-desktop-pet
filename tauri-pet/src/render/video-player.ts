@@ -1,12 +1,10 @@
-import type { PlayingItem } from '@pet/state-machine'
-
 /**
  * 视频播放器渲染层。
  *
  * 职责：
  *   - 把状态机交付的 PlayingItem 落到 <video> 元素上
  *   - 监听 'ended' / 'error' 事件回调上层
- *   - 加载失败时隐藏 video，仍调 onEnded 让状态机继续切下一个，避免卡死
+ *   - 通知上层跳过无法解码的素材
  *
  * 不负责：决策（属于状态机）。
  */
@@ -14,8 +12,7 @@ import type { PlayingItem } from '@pet/state-machine'
 export interface VideoPlayerCallbacks {
   /** 视频自然结束（loop=false 时）或加载失败时通知状态机 */
   onEnded: () => void
-  /** 查询素材覆盖，返回 URL 则使用自定义素材 */
-  getClipOverride?: (id: string) => string | undefined
+  onError: (src: string) => void
 }
 
 export class VideoPlayer {
@@ -30,26 +27,17 @@ export class VideoPlayer {
     private videoEl: HTMLVideoElement,
     private callbacks: VideoPlayerCallbacks,
   ) {
-    this.videoEl.addEventListener('ended', () => this.callbacks.onEnded())
+    this.videoEl.addEventListener('ended', () => {
+      if (!this.suspended && this.videoEl.ended) this.callbacks.onEnded()
+    })
     this.videoEl.addEventListener('error', () => {
-      console.warn('[VideoPlayer] error loading', this.currentSrc)
-      this.videoEl.style.display = 'none'
-      // 给状态机一个继续的机会，避免卡死
-      window.setTimeout(() => this.callbacks.onEnded(), 1500)
+      if (!this.suspended && this.videoEl.error && this.currentSrc) {
+        this.callbacks.onError(this.currentSrc)
+      }
     })
   }
 
-  /** 切到指定播放项 */
-  play(item: PlayingItem): void {
-    let clip = item.kind === 'action' ? item.action.clip : item.bridge.clip
-    if (item.kind === 'action' && this.callbacks.getClipOverride) {
-      const override = this.callbacks.getClipOverride(item.action.id)
-      if (override) {
-        clip = override
-      }
-    }
-    const loop = item.kind === 'action' ? item.action.loop : false
-
+  play(clip: string, loop: boolean): void {
     // 记录期望素材：即便当前挂起，也要留着恢复时用
     this.desiredSrc = clip
     this.desiredLoop = loop
@@ -89,6 +77,7 @@ export class VideoPlayer {
     if (this.currentSrc === src) {
       // 同一文件不重新加载，但要确保播放
       this.videoEl.loop = loop
+      if (!loop) this.videoEl.currentTime = 0
       void this.videoEl.play().catch(() => {})
       return
     }

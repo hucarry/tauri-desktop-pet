@@ -1,0 +1,6 @@
+{
+  "identifier": "pet-window",
+  "description": "Move the pet and apply its always-on-top preference",
+  "windows": ["main"],
+  "permissions": ["core:window:allow-set-position", "core:window:allow-set-always-on-top"]
+}

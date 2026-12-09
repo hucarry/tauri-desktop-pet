@@ -92,7 +92,7 @@ export class WalkDriver {
     }
   }
 
-  private stop(): void {
+  stop(): void {
     this.active = false
     this.posReady = false
     if (this.animId !== null) {

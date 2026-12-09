@@ -66,7 +66,9 @@ fn set_settings_titlebar_theme(window: WebviewWindow, dark: bool) -> Result<(), 
 /// 鼠标在窗口客户区中的位置（CSS 像素），以及窗口客户区尺寸。
 /// 即便窗口正在 ignore_cursor_events 状态，也能拿到全局光标坐标。
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct CursorInWindow {
+    primary_down: bool,
     x: f64,
     y: f64,
     w: f64,
@@ -85,12 +87,35 @@ fn get_cursor_in_window(window: WebviewWindow) -> Result<CursorInWindow, String>
     let w = inner.width as f64 / scale;
     let h = inner.height as f64 / scale;
 
-    Ok(CursorInWindow { x, y, w, h })
+    #[cfg(windows)]
+    let primary_down = {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+        unsafe {
+            let button = if GetSystemMetrics(SM_SWAPBUTTON) == 0 {
+                VK_LBUTTON
+            } else {
+                VK_RBUTTON
+            };
+            GetAsyncKeyState(button.0 as i32) < 0
+        }
+    };
+    #[cfg(not(windows))]
+    let primary_down = false;
+    Ok(CursorInWindow {
+        x,
+        y,
+        w,
+        h,
+        primary_down,
+    })
 }
 
 /// 打开设置窗口。如果已打开，则显示并聚焦之；否则，创建一个新窗口。
 #[tauri::command]
-fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
+async fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app_handle.get_webview_window("settings") {
         let _ = window.show();
         let _ = window.set_focus();
@@ -138,7 +163,7 @@ fn save_custom_clip(
     std::fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
 
     // 通知所有窗口素材有更新
-    let _ = app_handle.emit("custom-clip-updated", ());
+    let _ = app_handle.emit("custom-clip-updated", &id);
 
     Ok(file_path.to_string_lossy().to_string())
 }
@@ -158,7 +183,7 @@ fn delete_custom_clip(app_handle: tauri::AppHandle, id: String) -> Result<(), St
     }
 
     // 通知所有窗口素材有更新
-    let _ = app_handle.emit("custom-clip-updated", ());
+    let _ = app_handle.emit("custom-clip-updated", &id);
 
     Ok(())
 }
@@ -261,7 +286,7 @@ fn main() {
                         }
                     }
                     "settings" => {
-                        let _ = open_settings_window(app.clone());
+                        tauri::async_runtime::spawn(open_settings_window(app.clone()));
                     }
                     _ => {}
                 })

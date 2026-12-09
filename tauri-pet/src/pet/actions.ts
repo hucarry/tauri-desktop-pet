@@ -3,17 +3,10 @@ import type { Action } from './types'
 /**
  * 动作清单 —— 状态机的"动作池"。
  *
- * 当前为占位骨架：clip 字段都指向不存在的素材。
- * 真实视频素材到位后，把 clip 改成对应的 .webm 即可。
- *
  * 拍摄约束（必须遵守）：
  *   1. 每段视频开始时猫处于 startPose，结束时回到 endPose；
  *   2. loop=true 的片段必须头尾同姿，确保循环无跳变；
  *   3. 所有姿势统一使用同一机位（视角/距离/高度），避免切换穿帮。
- */
-/**
- * weight=0 的条目暂时不会被状态机抽到（素材未拍）。
- * 拍好对应素材后，把 weight 改回设计值即可加入轮换。
  */
 export const ACTIONS: readonly Action[] = [
   // ===== Calm（中等活力）=====
@@ -35,7 +28,7 @@ export const ACTIONS: readonly Action[] = [
     loop: true,
     startPose: 'lay',
     endPose: 'lay',
-    weight: 0, // TODO 素材未拍
+    weight: 18,
     minDuration: 4,
     maxDuration: 15,
   },
@@ -55,7 +48,7 @@ export const ACTIONS: readonly Action[] = [
     loop: false,
     startPose: 'sit',
     endPose: 'sit',
-    weight: 0, // TODO 素材未拍
+    weight: 10,
   },
 
   // ===== Active（高活力）=====
@@ -66,13 +59,13 @@ export const ACTIONS: readonly Action[] = [
     loop: true,
     startPose: 'stand',
     endPose: 'stand',
-    weight: 0, // TODO 素材未拍
+    weight: 12,
     minDuration: 3,
     maxDuration: 8,
   },
   {
     id: 'walk_step',
-    clip: '/assets/clips/idle_sit_loop.webm',
+    clip: '/assets/clips/walk_step.webm',
     category: 'active',
     loop: false,
     startPose: 'sit',
@@ -97,7 +90,7 @@ export const ACTIONS: readonly Action[] = [
     loop: false,
     startPose: 'sit',
     endPose: 'sit',
-    weight: 0, // TODO 素材未拍
+    weight: 10,
   },
   {
     id: 'doze',
@@ -106,7 +99,7 @@ export const ACTIONS: readonly Action[] = [
     loop: true,
     startPose: 'lay',
     endPose: 'lay',
-    weight: 0, // TODO 素材未拍
+    weight: 14,
     minDuration: 8,
     maxDuration: 30,
   },
@@ -117,7 +110,7 @@ export const ACTIONS: readonly Action[] = [
     loop: true,
     startPose: 'curl',
     endPose: 'curl',
-    weight: 0, // TODO 素材未拍
+    weight: 18,
     minDuration: 20,
     maxDuration: 120,
   },

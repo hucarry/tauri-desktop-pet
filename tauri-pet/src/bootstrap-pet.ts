@@ -10,7 +10,8 @@ import { HitTest } from '@render/hit-test'
 import { bindInput } from '@render/input'
 import { VideoPlayer } from '@render/video-player'
 import { WalkDriver } from '@render/walk'
-import type { Action } from '@pet/types'
+import { hasBuiltinClip } from '@pet/clips'
+import type { Action, Bridge } from '@pet/types'
 
 export async function bootstrapPet(): Promise<void> {
   const stage = $<HTMLDivElement>('app')
@@ -19,23 +20,25 @@ export async function bootstrapPet(): Promise<void> {
   const ctxmenuEl = $<HTMLDivElement>('ctxmenu')
   let customClipMap: CustomClipMap = {}
 
-  const loadCustomClips = async () => {
-    try {
-      customClipMap = await loadCustomClipMap()
-    } catch (err) {
-      console.warn('[pet] loadCustomClips failed:', err)
+  const failedSources = new Set<string>()
+  const revisions = new Map<string, number>()
+  let playingId = ''
+
+  const resolveClip = (item: Action | Bridge): string | undefined => {
+    const custom = customClipMap[item.id]
+    if (custom) {
+      const src = `${custom}?v=${revisions.get(item.id) ?? 0}`
+      if (!failedSources.has(src)) return src
     }
+    if (hasBuiltinClip(item.clip) && !failedSources.has(item.clip)) return item.clip
   }
 
   const player = new VideoPlayer(video, {
     onEnded: () => sm.onPlaybackEnded(),
-    getClipOverride: id => customClipMap[id],
-  })
-
-  await loadCustomClips()
-
-  const unlistenUpdated = await listen('custom-clip-updated', async () => {
-    await loadCustomClips()
+    onError: src => {
+      failedSources.add(src)
+      sm.refreshClip(playingId)
+    },
   })
 
   const savedPersonality = settings.get('personality')
@@ -63,7 +66,11 @@ export async function bootstrapPet(): Promise<void> {
   const sm = new PetStateMachine(
     {
       onPlay: item => {
-        player.play(item)
+        const clip = item.kind === 'action' ? item.action : item.bridge
+        const src = resolveClip(clip)
+        if (!src) return
+        playingId = clip.id
+        player.play(src, item.kind === 'action' && item.action.loop)
         walkDriver.onPlay(item)
       },
       onDebug: snap => renderDebug(debugOverlay, snap),
@@ -71,8 +78,28 @@ export async function bootstrapPet(): Promise<void> {
     {
       personalityId: savedPersonality,
       debugEnabled: savedShowDebug,
+      hasClip: item => resolveClip(item) !== undefined,
     },
   )
+
+  // Serialize snapshots so an older IPC response cannot replace a newer upload.
+  let refresh = Promise.resolve()
+  const reload = (id?: string) => {
+    refresh = refresh
+      .then(async () => {
+        customClipMap = await loadCustomClipMap()
+        if (id) {
+          revisions.set(id, (revisions.get(id) ?? 0) + 1)
+          sm.refreshClip(id)
+        }
+      })
+      .catch(err => console.warn('[pet] loadCustomClips failed:', err))
+    return refresh
+  }
+  const unlistenUpdated = await listen<string>('custom-clip-updated', event =>
+    reload(event.payload),
+  )
+  await reload()
 
   const ctxmenu = bindContextMenu(ctxmenuEl, {
     onPersonality: id => {
@@ -93,26 +120,14 @@ export async function bootstrapPet(): Promise<void> {
     onQuit: () => void closePetWindow(),
   })
 
-  const hitTest = new HitTest(video)
+  const hitTest = new HitTest(video, { onProximity: near => sm.onMouseProximity(near) })
   hitTest.start()
 
-  let dragResumeTimer: number | undefined
-  const onDragMouseUp = () => {
-    dragResumeTimer = window.setTimeout(() => hitTest.resume(), 150)
-  }
-
-  bindInput(stage, {
+  const unbindInput = bindInput(stage, {
     onClick: () => sm.onClick(),
     onRightClick: e => ctxmenu.show(e.clientX, e.clientY),
-    onProximity: near => sm.onMouseProximity(near),
     onDragStart: () => {
-      hitTest.pause()
-      if (dragResumeTimer !== undefined) {
-        window.clearTimeout(dragResumeTimer)
-        dragResumeTimer = undefined
-      }
-      window.addEventListener('mouseup', onDragMouseUp, { once: true })
-      dragResumeTimer = window.setTimeout(() => hitTest.resume(), 5000)
+      walkDriver.stop()
       void startWindowDragging()
     },
   })
@@ -135,6 +150,7 @@ export async function bootstrapPet(): Promise<void> {
       player.resume()
       hitTest.resume()
     } else {
+      walkDriver.stop()
       player.suspend()
       hitTest.pause()
     }
@@ -152,10 +168,9 @@ export async function bootstrapPet(): Promise<void> {
       unlistenAlwaysOnTop()
       unlistenShowDebug()
       unlistenVisibility()
-      walkDriver.onPlay({ kind: 'action', action: { id: 'stop' } as Action })
+      walkDriver.stop()
+      unbindInput()
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('mouseup', onDragMouseUp)
-      if (dragResumeTimer !== undefined) window.clearTimeout(dragResumeTimer)
     })
   }
 }

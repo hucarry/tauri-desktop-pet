@@ -26,7 +26,7 @@
 | **性格系统** | 懒猫 / 好奇 / 高冷三种性格预设，通过权重偏置乘子影响行为概率 |
 | **透明穿透** | 逐像素 alpha 采样命中测试，透明区域鼠标穿透到桌面，猫身上可点击/拖拽 |
 | **姿态过渡** | 不同姿势间自动插入 Bridge 过渡片段，避免视觉跳变 |
-| **窗口漫步** | 猫咪可在屏幕底部左右行走，碰边反弹 |
+| **窗口漫步** | 上传专用 walk_step 素材后，猫咪可水平行走，碰边反弹 |
 | **系统托盘** | 显示/隐藏/设置/退出，隐藏时自动释放 GPU 内存 |
 | **素材热替换** | 设置面板可上传自定义 WebM 替换任意动作素材，实时生效 |
 | **高性能** | 自适应检测频率、节流 IPC、按需 debug 计时器，常驻内存 < 50MB |
@@ -190,13 +190,13 @@ npm run tauri:build
 .\tools\encode.ps1 -InputPath '源文件.mov' -Name idle_sit_loop -Normalize
 ```
 
-> 编码完成后，脚本会自动建议 Tauri 窗口尺寸。将输出的 `.webm` 放到 `public/assets/clips/`（动作）或 `public/assets/bridges/`（过渡），然后在 `actions.ts` / `bridges.ts` 中更新 `clip` 字段和 `weight` 值。
+> 编码完成后，脚本会自动建议 Tauri 窗口尺寸。将输出的 `.webm` 放到 `public/assets/clips/`（动作）或 `public/assets/bridges/`（过渡），文件名与动作或过渡定义一致时，构建会自动识别素材。随机权重只控制抽样概率。
 
 ### 当前素材状态
 
 | 类型 | 已有 | 缺失 |
 |------|------|------|
-| **动作 (clips)** | `idle_sit_loop`, `lick_paw` | `idle_lay_loop`, `look_around`, `stand_idle`, `look_at_user`, `yawn`, `doze`, `sleep_loop` |
+| **动作 (clips)** | `idle_sit_loop`, `lick_paw`, `look_at_user` | `idle_lay_loop`, `look_around`, `stand_idle`, `walk_step`, `yawn`, `doze`, `sleep_loop` |
 | **过渡 (bridges)** | 无 | `sit_to_lay`, `lay_to_sit`, `lay_to_curl`, `curl_to_lay`, `sit_to_stand`, `stand_to_sit` |
 
 ### 通过设置面板上传
@@ -261,11 +261,11 @@ npm run tauri:build
 
 | 操作 | 效果 |
 |------|------|
-| **左键点击猫咪** | 猫咪注视你（触发 `look_at_user` 动作） |
+| **左键点击猫咪** | 猫咪舔一次爪，然后回到坐姿待机 |
 | **左键按住拖拽** | 移动桌宠位置 |
 | **右键点击** | 弹出菜单（切换性格 / 打开设置 / 退出） |
-| **鼠标靠近** | 猫咪变得活跃（触发 active 类动作） |
-| **长时间不互动** | 猫咪逐渐困倦，最终入睡 |
+| **鼠标靠近** | 猫咪抬头看你（`look_at_user`，从坐姿待机素材制作的 2.4 秒动作） |
+| **长时间不互动** | 有困倦素材时进入对应动作，缺少素材时安静坐着 |
 | **Ctrl+Shift+D** | 切换调试面板（显示状态机内部参数） |
 | **系统托盘双击** | 显示/聚焦桌宠窗口 |
 

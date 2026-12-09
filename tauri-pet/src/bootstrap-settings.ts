@@ -4,6 +4,7 @@ import { ACTIONS } from '@pet/actions'
 import type { Action, AnchorPose, Category } from '@pet/types'
 import { deleteCustomClip, saveCustomClip, setSettingsTitlebarTheme } from '@ipc/tauri-bridge'
 import { loadCustomClipMap, type CustomClipMap } from './custom-clips'
+import { hasBuiltinClip } from './pet/clips'
 import { $ } from './dom'
 import { settings } from './settings'
 import type { SettingsTheme } from './settings'
@@ -225,8 +226,8 @@ function createActionCard(
   onChanged: () => void,
 ): HTMLElement {
   const isCustom = !!customClipMap[action.id]
-  const isBuiltin = action.weight > 0 && !isCustom
-  const isMissing = action.weight === 0 && !isCustom
+  const isBuiltin = hasBuiltinClip(action.clip)
+  const isMissing = !isBuiltin && !isCustom
   const status = getClipStatus(isCustom, isMissing)
   const clipUrl = isCustom ? customClipMap[action.id] : isBuiltin ? action.clip : ''
 

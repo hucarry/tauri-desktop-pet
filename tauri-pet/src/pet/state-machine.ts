@@ -11,6 +11,7 @@ import type {
 } from './types'
 import { ACTIONS, INITIAL_ACTION_ID, getActionById } from './actions'
 import { findBridge } from './bridges'
+import { hasBuiltinClip } from './clips'
 import { INITIAL_DRIVE, deriveModeWeights, tickDrive } from './drive'
 import { DEFAULT_PERSONALITY_ID, getPersonality } from './personalities'
 import { TRIGGERS } from './triggers'
@@ -36,6 +37,7 @@ export interface DebugSnapshot {
 }
 
 export interface StateMachineOptions {
+  hasClip?: (item: Action | Bridge) => boolean
   personalityId?: string
   /** Drive tick 频率（默认 1s 一次） */
   driveTickMs?: number
@@ -71,6 +73,7 @@ export class PetStateMachine {
 
   private triggerQueue: Trigger[] = []
   private activeTriggerPriority = 0
+  private returnToIdle = false
 
   private lastInteractionAt = Date.now()
   private mouseNearby = false
@@ -94,8 +97,14 @@ export class PetStateMachine {
 
   /** 启动：触发首次播放，启动 tick 计时器 */
   start(): void {
+    if (this.current.kind === 'action' && !this.hasClip(this.current.action)) {
+      const available = this.pickNextAction()
+      if (available) this.current = { kind: 'action', action: available }
+    }
     this.currentStartedAt = Date.now()
-    this.events.onPlay(this.current)
+    if (this.current.kind === 'action' && this.hasClip(this.current.action)) {
+      this.events.onPlay(this.current)
+    }
 
     const driveTickMs = this.opts.driveTickMs ?? 1000
     this.driveTimer = window.setInterval(() => this.driveTick(), driveTickMs)
@@ -144,10 +153,33 @@ export class PetStateMachine {
     if (this.current.kind === 'bridge') {
       // 桥接片段播完 → 进入它的目标动作
       const next = this.current.thenAction
-      this.transitionTo({ kind: 'action', action: next })
+      if (this.hasClip(next)) this.transitionTo({ kind: 'action', action: next })
+      else this.pickAndPlayNext()
       return
     }
+    if (this.returnToIdle) {
+      this.returnToIdle = false
+      this.activeTriggerPriority = 0
+      const idle = getActionById(INITIAL_ACTION_ID)!
+      if (this.hasClip(idle)) {
+        this.transitionTo({ kind: 'action', action: idle })
+        return
+      }
+    }
     this.pickAndPlayNext()
+  }
+
+  /** Re-resolve the current clip after replacing, deleting or failing to decode it. */
+  refreshClip(id: string): void {
+    const item = this.current
+    const clip = item.kind === 'action' ? item.action : item.bridge
+    if (clip.id !== id) return
+    if (this.hasClip(clip)) this.events.onPlay(item)
+    else this.onPlaybackEnded()
+  }
+
+  private hasClip(item: Action | Bridge): boolean {
+    return this.opts.hasClip?.(item) ?? hasBuiltinClip(item.clip)
   }
 
   /** 用户点击 */
@@ -214,7 +246,6 @@ export class PetStateMachine {
       this.triggerQueue.sort((a, b) => b.priority - a.priority)
       const t = this.triggerQueue.shift()!
       if (!this.shouldHandleTrigger(t)) continue
-      this.activeTriggerPriority = t.priority
       this.applyTrigger(t)
       return
     }
@@ -230,18 +261,22 @@ export class PetStateMachine {
   }
 
   private applyTrigger(t: Trigger): void {
-    if (t.forceAction) {
-      const target = getActionById(t.forceAction)
-      if (target) {
-        this.transitionTo({ kind: 'action', action: target })
-        return
-      }
+    let target = t.forceAction ? getActionById(t.forceAction) : undefined
+    if (target && !this.hasClip(target)) target = undefined
+    if (!target && t.forceCategory) {
+      const pool = ACTIONS.filter(a => a.category === t.forceCategory && this.hasClip(a))
+      target = weightedPick(pool, a => this.actionWeight(a))
     }
-    if (t.forceCategory) {
-      const pool = ACTIONS.filter(a => a.category === t.forceCategory && a.weight > 0)
-      const next = weightedPick(pool, a => this.actionWeight(a))
-      if (next) this.transitionTo({ kind: 'action', action: next })
+    if (!target && t.event === 'click') target = getActionById('look_at_user')
+    if (!target && t.event === 'idle_timeout') target = getActionById(INITIAL_ACTION_ID)
+    if (!target || !this.hasClip(target)) return
+    if (t.event === 'idle_timeout') {
+      const action = this.current.kind === 'action' ? this.current.action : this.current.thenAction
+      if (action.category === 'sleepy' || action.id === target.id) return
     }
+    this.activeTriggerPriority = t.priority
+    this.returnToIdle = t.event === 'click'
+    this.transitionTo({ kind: 'action', action: target })
   }
 
   /* ---------- 动作选择 ---------- */
@@ -256,6 +291,14 @@ export class PetStateMachine {
   }
 
   private pickNextAction(): Action | undefined {
+    const available = ACTIONS.filter(a => a.weight > 0 && this.hasClip(a))
+    if (
+      Date.now() - this.lastInteractionAt > 5 * 60 * 1000 &&
+      !available.some(a => a.category === 'sleepy')
+    ) {
+      const idle = available.find(a => a.id === INITIAL_ACTION_ID)
+      if (idle) return idle
+    }
     const baseWeights = deriveModeWeights(this.drive)
     const bias = this.personality.modeBias
     const finalWeights: ModeWeights = {
@@ -273,9 +316,7 @@ export class PetStateMachine {
       const category = weightedPick(categories, c => finalWeights[c])
       if (!category) break
 
-      const pool = ACTIONS.filter(
-        a => a.category === category && a.weight > 0 && a.id !== currentActionId,
-      )
+      const pool = available.filter(a => a.category === category && a.id !== currentActionId)
       if (pool.length > 0) {
         return weightedPick(pool, a => this.actionWeight(a))
       }
@@ -284,8 +325,7 @@ export class PetStateMachine {
     }
 
     // 兜底：所有 category 都没有可选动作（极少出现），允许复用当前 action
-    const fallback = ACTIONS.filter(a => a.weight > 0)
-    return fallback.length > 0 ? weightedPick(fallback, a => this.actionWeight(a)) : undefined
+    return weightedPick(available, a => this.actionWeight(a))
   }
 
   private actionWeight(a: Action): number {
@@ -301,7 +341,7 @@ export class PetStateMachine {
 
     if (fromPose !== toPose) {
       const bridge = findBridge(fromPose, toPose)
-      if (bridge && target.kind === 'action') {
+      if (bridge && this.hasClip(bridge) && target.kind === 'action') {
         // 插入桥接片段，等播完后接到目标动作
         const bridgeItem: PlayingItem = {
           kind: 'bridge',

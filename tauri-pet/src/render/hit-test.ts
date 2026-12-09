@@ -16,8 +16,7 @@ import { setCursorPassthrough } from '@ipc/tauri-bridge'
  *   桌宠大部分时间静止、鼠标在别处，没必要高频轮询。
  *   - 光标靠近窗口（距边缘 < nearMargin）→ 用 intervalMs（默认 80ms）精确判断穿透
  *   - 光标远离 → 降到 idleIntervalMs（默认 300ms），减少后端调用与 IPC 开销
- *   接近检测本身由 input.ts 的 DOM mousemove 负责，与此频率无关，
- *   因此降频不影响猫对鼠标靠近的反应。
+ *   全局坐标也用于判断靠近，透明区域不会打断检测。
  *
  * 性能：drawImage 到 192×108 canvas + 1px getImageData，
  *      整体每 tick < 2ms，CPU 可忽略；降频后远离时开销再降约 3.75x。
@@ -26,11 +25,13 @@ import { setCursorPassthrough } from '@ipc/tauri-bridge'
 interface CursorInWindow {
   x: number
   y: number
+  primaryDown: boolean
   w: number
   h: number
 }
 
 export interface HitTestOptions {
+  onProximity?: (near: boolean) => void
   /** 光标靠近时的检测间隔（ms），默认 80 */
   intervalMs?: number
   /** 光标远离时的检测间隔（ms），默认 300 */
@@ -49,6 +50,7 @@ export class HitTest {
   private canvas: HTMLCanvasElement
   private ctx: CanvasRenderingContext2D
   private currentPassthrough = false
+  private near = false
   private paused = false
   private running = false
 
@@ -128,10 +130,16 @@ export class HitTest {
         this.scheduleNext(idleMs)
         return
       }
-      const passthrough = this.computePassthrough(cur)
-      await this.setPassthrough(passthrough)
+      const near = this.isCursorNear(cur)
+      if (near !== this.near) {
+        this.near = near
+        this.opts.onProximity?.(near)
+      }
+      // Windows owns the pointer during a native drag and may consume pointerup.
+      // Keep the current hit target until the physical mouse button is released.
+      if (!cur.primaryDown) await this.setPassthrough(this.computePassthrough(cur))
       // 光标靠近窗口 → 高频；远离 → 降频省 CPU
-      delay = this.isCursorNear(cur) ? fastMs : idleMs
+      delay = near ? fastMs : idleMs
     } catch (err) {
       // 命令失败时保持非穿透，避免窗口"消失"
       console.warn('[hit-test] tick failed:', err)
@@ -152,8 +160,9 @@ export class HitTest {
   private computePassthrough(cur: CursorInWindow): boolean {
     const { x, y, w, h } = cur
 
-    // 鼠标不在窗口内 → 不穿透（保证下次回来能交互）
-    if (x < 0 || y < 0 || x >= w || y >= h) return false
+    // 后端可在穿透时继续跟踪全局指针。
+    if (x < 0 || y < 0 || x >= w || y >= h) return true
+    if (document.elementFromPoint(x, y)?.closest('#ctxmenu')) return false
 
     // 当前 video 是否就绪。video 出错或未加载时，整窗保持非穿透避免"消失"
     const videoVisible = this.video.style.display !== 'none' && this.video.readyState >= 2
@@ -167,11 +176,15 @@ export class HitTest {
       return false
     }
 
-    const cx = Math.max(0, Math.min(this.canvas.width - 1, Math.floor((x / w) * this.canvas.width)))
-    const cy = Math.max(
-      0,
-      Math.min(this.canvas.height - 1, Math.floor((y / h) * this.canvas.height)),
-    )
+    // Match the centered object-fit: contain rectangle, including its letterbox.
+    const scale = Math.min(w / this.video.videoWidth, h / this.video.videoHeight)
+    const width = this.video.videoWidth * scale
+    const height = this.video.videoHeight * scale
+    const u = (x - (w - width) / 2) / width
+    const v = (y - (h - height) / 2) / height
+    if (u < 0 || v < 0 || u >= 1 || v >= 1) return true
+    const cx = Math.floor(u * this.canvas.width)
+    const cy = Math.floor(v * this.canvas.height)
     const data = this.ctx.getImageData(cx, cy, 1, 1).data
     const alpha = data[3] ?? 0
 

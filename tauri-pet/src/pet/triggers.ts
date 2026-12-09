@@ -15,12 +15,13 @@ export const TRIGGERS: readonly Trigger[] = [
   {
     event: 'click',
     priority: 80,
-    forceAction: 'look_at_user',
+    forceAction: 'lick_paw',
     canInterruptSleep: true,
   },
   {
     event: 'mouse_near',
     priority: 50,
+    forceAction: 'look_at_user',
     forceCategory: 'active',
     canInterruptSleep: false,
   },

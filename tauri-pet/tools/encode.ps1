@@ -4,14 +4,14 @@
 #   .\tools\encode.ps1 -InputPath '<source.mov>' -Name idle_sit_loop -AutoCrop
 #   .\tools\encode.ps1 -InputPath '<bridge.mov>' -Name sit_to_lay -Bridge -AutoCrop
 #   .\tools\encode.ps1 -InputPath '<source.mov>' -Name idle_sit_loop -Normalize
+#   .\tools\encode.ps1 -InputPath '<source.mov>' -Name idle_sit_loop -Normalize -SourceHeadWidth 182
 # Output goes to public/assets/{clips,bridges}/<Name>.webm
 #
 # -AutoCrop:  detect alpha bbox per clip, crop to it. Each clip ends up at its own size.
 # -CropBox:   force one fixed bbox across many clips (manual unification).
-# -Normalize: detect alpha bbox, then SCALE so the cat is the same physical
-#             size in every clip, and PAD onto a shared transparent canvas with
-#             a fixed anchor (default: bottom-center). This is what you want
-#             when source footage was shot at different zoom levels.
+# -Normalize: measure the visible cat across every frame, then SCALE so it
+#             reaches the same target height or calibrated head width and PAD
+#             onto a shared transparent canvas with a bottom-center anchor.
 
 [CmdletBinding()]
 param(
@@ -45,11 +45,16 @@ param(
     # Normalize cat size across clips. Implies bbox detection.
     [switch]$Normalize,
 
-    # When -Normalize: target height (in source pixels) of the cat's bbox.
-    [int]$TargetHeight = 600,
+    # When -Normalize: median subject height in output pixels if no head
+    # calibration is supplied.
+    [int]$TargetHeight = 552,
+
+    # When -Normalize: optional head width measured on this input video.
+    # With this set, every subject's output head width is 176 px on a 960 canvas.
+    [int]$SourceHeadWidth = 0,
 
     # When -Normalize: shared canvas size for the output video.
-    [int]$CanvasWidth  = 720,
+    [int]$CanvasWidth  = 960,
     [int]$CanvasHeight = 720,
 
     # When -Normalize: anchor for placing the scaled bbox on the canvas.
@@ -111,6 +116,21 @@ function Invoke-Native {
     }
 }
 
+function Get-DecoderArguments {
+    param(
+        [Parameter(Mandatory = $true)] [string]$FfmpegExe,
+        [Parameter(Mandatory = $true)] [string]$InputFile
+    )
+    $probe = Invoke-Native -Exe $FfmpegExe -Arguments @(
+        '-hide_banner', '-i', $InputFile, '-map', '0:v:0', '-c:v', 'copy', '-frames:v', '0', '-f', 'null', '-'
+    )
+    $video = $probe.StdErr | Select-String -Pattern 'Video: (vp8|vp9)\b' | Select-Object -First 1
+    if (-not $video) { return @() }
+    $decoder = if ($video.Matches[0].Groups[1].Value -eq 'vp9') { 'libvpx-vp9' } else { 'libvpx' }
+    # The default VPx decoder drops WebM's separate alpha plane on some FFmpeg builds.
+    return @('-c:v', $decoder)
+}
+
 function Get-AlphaCrop {
     # NOTE: $Input is also a PS automatic variable; do NOT use as parameter name.
     param(
@@ -120,10 +140,12 @@ function Get-AlphaCrop {
         [int]$Round = 2
     )
     Write-Host "[encode] probing alpha bbox (limit=$Limit, round=$Round)..." -ForegroundColor DarkGray
-    $vf = "alphaextract,cropdetect=limit=${Limit}:round=${Round}:reset=0"
-    $r = Invoke-Native -Exe $FfmpegExe -Arguments @(
-        '-hide_banner', '-i', $InputFile, '-vf', $vf, '-f', 'null', '-'
+    $decoderArgs = Get-DecoderArguments -FfmpegExe $FfmpegExe -InputFile $InputFile
+    $vf = "alphaextract,bbox=min_val=$Limit"
+    $probeArgs = @('-hide_banner') + $decoderArgs + @(
+        '-i', $InputFile, '-vf', $vf, '-f', 'null', '-'
     )
+    $r = Invoke-Native -Exe $FfmpegExe -Arguments $probeArgs
     if ($r.ExitCode -ne 0) {
         Write-Host '--- ffmpeg stderr ---' -ForegroundColor DarkGray
         $r.StdErr | Select-Object -Last 20 | ForEach-Object { Write-Host $_ }
@@ -133,7 +155,17 @@ function Get-AlphaCrop {
     if (-not $cropLines) {
         throw "cropdetect produced no crop= line. Input may have no alpha channel."
     }
-    $last = $cropLines[-1].Matches[0]
+    $boxes = @(
+        foreach ($line in $cropLines) {
+            $match = $line.Matches[0]
+            [pscustomobject]@{
+                W = [int]$match.Groups[1].Value
+                H = [int]$match.Groups[2].Value
+                X = [int]$match.Groups[3].Value
+                Y = [int]$match.Groups[4].Value
+            }
+        }
+    )
 
     # Also pull source video resolution from the input stream banner.
     $dimLine = $r.StdErr | Select-String -Pattern 'Video:.*?, (\d+)x(\d+)' | Select-Object -First 1
@@ -144,10 +176,11 @@ function Get-AlphaCrop {
     }
 
     return [pscustomobject]@{
-        W    = [int]$last.Groups[1].Value
-        H    = [int]$last.Groups[2].Value
-        X    = [int]$last.Groups[3].Value
-        Y    = [int]$last.Groups[4].Value
+        W    = (($boxes | ForEach-Object { $_.X + $_.W } | Measure-Object -Maximum).Maximum - ($boxes | ForEach-Object X | Measure-Object -Minimum).Minimum)
+        H    = (($boxes | ForEach-Object { $_.Y + $_.H } | Measure-Object -Maximum).Maximum - ($boxes | ForEach-Object Y | Measure-Object -Minimum).Minimum)
+        X    = ($boxes | ForEach-Object X | Measure-Object -Minimum).Minimum
+        Y    = ($boxes | ForEach-Object Y | Measure-Object -Minimum).Minimum
+        MedianH = ($boxes | ForEach-Object H | Sort-Object | Select-Object -Index ([Math]::Floor($boxes.Count / 2)))
         SrcW = $srcW
         SrcH = $srcH
     }
@@ -189,6 +222,7 @@ if (-not (Test-Path -LiteralPath $InputPath)) {
 }
 
 $inputAbs = (Resolve-Path -LiteralPath $InputPath).Path
+$decoderArgs = Get-DecoderArguments -FfmpegExe $ffmpeg -InputFile $inputAbs
 $root = Split-Path -Parent $PSScriptRoot
 $subdir = if ($Bridge) { 'bridges' } else { 'clips' }
 $outDir = Join-Path $root "public\assets\$subdir"
@@ -236,13 +270,20 @@ elseif ($Normalize) {
     }
     Write-Host "[encode] alpha bbox (auto) = $($cropInfo.W) x $($cropInfo.H) at ($($cropInfo.X), $($cropInfo.Y))" -ForegroundColor Cyan
 
-    # Scale: cat bbox height -> $TargetHeight, keep aspect.
-    $scale = $TargetHeight / [double]$cropInfo.H
-    $newH  = $TargetHeight
-    $newW  = [int][math]::Round($cropInfo.W * $scale)
+    $referenceHeight = if ($cropInfo.MedianH) { $cropInfo.MedianH } else { $cropInfo.H }
+    if ($SourceHeadWidth -gt 0) {
+        $scale = (176.0 * $CanvasWidth / 960.0) / $SourceHeadWidth
+        Write-Host "[encode] calibrated head width: $SourceHeadWidth source px" -ForegroundColor Cyan
+    }
+    else {
+        $scale = $TargetHeight / [double]$referenceHeight
+    }
+    $newH = [int][math]::Round($cropInfo.H * $scale)
+    $newW = [int][math]::Round($cropInfo.W * $scale)
     # Force even (yuv420p requirement).
     if ($newW % 2 -ne 0) { $newW-- }
     if ($newH % 2 -ne 0) { $newH-- }
+    if ($newW -lt 2 -or $newH -lt 2) { throw 'Normalized subject is too small. Check alpha detection and target settings.' }
 
     if ($newW -gt $CanvasWidth -or $newH -gt $CanvasHeight) {
         throw "Scaled bbox ${newW}x${newH} exceeds canvas ${CanvasWidth}x${CanvasHeight}. Lower -TargetHeight or raise -CanvasWidth/-CanvasHeight."
@@ -276,10 +317,11 @@ elseif ($Normalize) {
         PadY   = $padY
         Anchor = $Anchor
     }
-    Write-Host "[encode] normalize: scale=$([math]::Round($scale,3))  bbox->${newW}x${newH}  canvas=${CanvasWidth}x${CanvasHeight}  pad=($padX,$padY)  anchor=$Anchor" -ForegroundColor Cyan
+    Write-Host "[encode] normalize: scale=$([math]::Round($scale,3))  median bbox height=$referenceHeight  swept bbox->${newW}x${newH}  canvas=${CanvasWidth}x${CanvasHeight}  pad=($padX,$padY)  anchor=$Anchor" -ForegroundColor Cyan
 
     $vfFilters += "crop=$($cropInfo.W):$($cropInfo.H):$($cropInfo.X):$($cropInfo.Y)"
     $vfFilters += "scale=${newW}:${newH}:flags=lanczos"
+    $vfFilters += "setsar=1"
     # Transparent pad: 8-digit hex RRGGBBAA, AA=00 means fully transparent.
     $vfFilters += "pad=${CanvasWidth}:${CanvasHeight}:${padX}:${padY}:color=0x00000000"
 }
@@ -289,7 +331,7 @@ elseif ($Normalize) {
 #   -auto-alt-ref 0       must be off, else alpha gets dropped
 #   -g 9999               single keyframe for short clips => smaller
 #   -an                   strip audio (pet has no sound)
-$ffArgs = @('-y', '-i', $inputAbs)
+$ffArgs = @('-y') + $decoderArgs + @('-i', $inputAbs)
 if ($vfFilters.Count -gt 0) {
     $ffArgs += @('-vf', ($vfFilters -join ','))
 }

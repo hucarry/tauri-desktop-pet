@@ -1,6 +1,15 @@
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+} from 'node:fs'
+import { rename, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +21,7 @@ const appRoot = resolve(toolRoot, '..', '..')
 const publicRoot = join(toolRoot, 'public')
 const uploadRoot = join(toolRoot, '.cache', 'uploads')
 const port = Number(process.env.PORT || 30170)
+const activeExports = new Set()
 const ffmpeg = findFfmpeg()
 
 const mimeTypes = new Map([
@@ -75,23 +85,35 @@ async function uploadVideo(req, url) {
 
 async function preview(options) {
   assertInput(options.inputPath)
-  const pngPath = join(tmpdir(), `deskpet-preview-${Date.now()}.png`)
-  const filters = buildBaseFilters(options)
-  const args = [
-    '-y',
-    '-hide_banner',
-    '-ss',
-    String(options.frameTime || 0),
-    '-i',
-    resolve(options.inputPath),
-    '-frames:v',
-    '1',
-  ]
-  if (filters.length > 0) args.push('-vf', filters.join(','))
-  args.push(pngPath)
-  await run(ffmpeg, args)
-  const data = readFileSync(pngPath).toString('base64')
-  return { ok: true, image: `data:image/png;base64,${data}` }
+  const pngPath = join(tmpdir(), `deskpet-preview-${randomUUID()}.png`)
+  const sourcePath = join(tmpdir(), `deskpet-source-${randomUUID()}.png`)
+  const input = await videoInput(options.inputPath)
+  const filters = await buildExportFilters(options, input)
+  try {
+    const previewArgs = frameArgs(options, input)
+    if (filters.length > 0) previewArgs.push('-vf', filters.join(','))
+    previewArgs.push(pngPath)
+    await run(ffmpeg, previewArgs)
+    const sourceArgs = frameArgs(options, input)
+    const sourceFilters = buildBaseFilters(options)
+    if (sourceFilters.length > 0) sourceArgs.push('-vf', sourceFilters.join(','))
+    sourceArgs.push(sourcePath)
+    await run(ffmpeg, sourceArgs)
+    const data = readFileSync(pngPath).toString('base64')
+    const source = readFileSync(sourcePath).toString('base64')
+    return {
+      ok: true,
+      image: `data:image/png;base64,${data}`,
+      sourceImage: `data:image/png;base64,${source}`,
+    }
+  } finally {
+    await rm(pngPath, { force: true })
+    await rm(sourcePath, { force: true })
+  }
+}
+
+function frameArgs(options, input) {
+  return ['-y', '-hide_banner', '-ss', String(options.frameTime || 0), ...input, '-frames:v', '1']
 }
 
 async function exportClip(options) {
@@ -102,9 +124,13 @@ async function exportClip(options) {
   mkdirSync(outDir, { recursive: true })
   const outPath = join(outDir, `${name}.webm`)
   const crf = clampInt(options.crf, 4, 63, 26)
-  const filters = await buildExportFilters(options)
+  const input = await videoInput(options.inputPath)
+  const filters = await buildExportFilters(options, input)
+  const tempPath = join(outDir, `.${name}-${randomUUID()}.tmp.webm`)
+  if (activeExports.has(outPath)) throw new Error(`An export is already running for ${name}.`)
+  activeExports.add(outPath)
 
-  const args = ['-y', '-hide_banner', '-i', resolve(options.inputPath)]
+  const args = ['-y', '-hide_banner', ...input]
   if (filters.length > 0) args.push('-vf', filters.join(','))
   args.push(
     '-c:v',
@@ -126,14 +152,21 @@ async function exportClip(options) {
     '-keyint_min',
     '9999',
     '-an',
-    outPath,
+    tempPath,
   )
 
-  await run(ffmpeg, args)
+  try {
+    await run(ffmpeg, args)
+    await rename(tempPath, outPath)
+  } finally {
+    await rm(tempPath, { force: true })
+    activeExports.delete(outPath)
+  }
   const stats = statSync(outPath)
-  const suggestion = await suggestWindow(options)
+  const suggestion = await suggestWindow(options, input)
   return {
     ok: true,
+    measurement: options.fitMode === 'normalize' ? await detectCrop(options, input) : undefined,
     outPath,
     clipPath: `/assets/${subdir}/${name}.webm`,
     bytes: stats.size,
@@ -141,18 +174,18 @@ async function exportClip(options) {
   }
 }
 
-async function suggestWindow(options) {
+async function suggestWindow(options, input) {
   if (options.fitMode === 'normalize') {
-    const width = clampInt(options.canvasWidth, 2, 4096, 720)
+    const width = clampInt(options.canvasWidth, 2, 4096, 960)
     const height = clampInt(options.canvasHeight, 2, 4096, 720)
     return {
       width: Math.round(width / 2),
       height: Math.round(height / 2),
-      note: `normalized canvas ${width}x${height}`,
+      note: `shared canvas ${width}x${height}, bottom-center anchor`,
     }
   }
   if (options.fitMode !== 'crop') return null
-  const crop = await detectCrop(options)
+  const crop = await detectCrop(options, input)
   return {
     width: Math.round(crop.w / 2),
     height: Math.round(crop.h / 2),
@@ -160,31 +193,38 @@ async function suggestWindow(options) {
   }
 }
 
-async function buildExportFilters(options) {
+async function buildExportFilters(options, input) {
   const filters = buildBaseFilters(options)
 
   if (options.fitMode === 'crop') {
     if (options.cropBox) {
       filters.push(`crop=${String(options.cropBox).trim()}`)
     } else {
-      const crop = await detectCrop(options)
-      filters.push(`crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}`)
+      const crop = await detectCrop(options, input)
+      filters.push(`crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}:exact=1`)
     }
   }
 
   if (options.fitMode === 'normalize') {
-    const crop = await detectCrop(options)
-    const targetHeight = even(clampInt(options.targetHeight, 2, 4096, 600))
-    const canvasWidth = even(clampInt(options.canvasWidth, 2, 4096, 720))
+    const crop = await detectCrop(options, input)
+    const targetHeight = even(clampInt(options.targetHeight, 2, 4096, 580))
+    const canvasWidth = even(clampInt(options.canvasWidth, 2, 4096, 960))
     const canvasHeight = even(clampInt(options.canvasHeight, 2, 4096, 720))
-    const scaledWidth = even(Math.round((crop.w * targetHeight) / crop.h))
-    if (scaledWidth > canvasWidth || targetHeight > canvasHeight) {
+    let scale = targetHeight / crop.typicalHeight
+    if (options.sourceHeadWidth != null && options.sourceHeadWidth !== '') {
+      const measured = Number(options.sourceHeadWidth)
+      if (!Number.isFinite(measured) || measured <= 0) throw new Error('请输入有效的原片头宽。')
+      scale = (176 * canvasWidth) / 960 / measured
+    }
+    const scaledWidth = Math.max(2, even(Math.round(crop.w * scale)))
+    const scaledHeight = Math.max(2, even(Math.round(crop.h * scale)))
+    if (scaledWidth > canvasWidth || scaledHeight > canvasHeight) {
       throw new Error(
-        `Scaled subject ${scaledWidth}x${targetHeight} exceeds canvas ${canvasWidth}x${canvasHeight}.`,
+        `猫的完整活动范围为 ${scaledWidth}×${scaledHeight}，超出画布 ${canvasWidth}×${canvasHeight}。请检查测量或截取镜头较稳定的片段。`,
       )
     }
-    filters.push(`crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}`)
-    filters.push(`scale=${scaledWidth}:${targetHeight}:flags=lanczos`)
+    filters.push(`crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}:exact=1`)
+    filters.push(`scale=${scaledWidth}:${scaledHeight}:flags=lanczos,setsar=1`)
     filters.push(`pad=${canvasWidth}:${canvasHeight}:(ow-iw)/2:oh-ih:color=0x00000000`)
   }
 
@@ -202,18 +242,61 @@ function buildBaseFilters(options) {
   return filters
 }
 
-async function detectCrop(options) {
-  const filters = buildBaseFilters(options)
-  filters.push('alphaextract', 'cropdetect=limit=16:round=2:reset=0')
-  const result = await run(ffmpeg, ['-hide_banner', '-i', resolve(options.inputPath), '-vf', filters.join(','), '-f', 'null', '-'])
-  const matches = [...result.stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)]
-  if (matches.length === 0) throw new Error('No alpha crop box detected. Check green-screen settings or alpha channel.')
-  const last = matches[matches.length - 1]
+async function videoInput(path) {
+  const file = resolve(path)
+  const { stderr } = await run(ffmpeg, [
+    '-hide_banner',
+    '-i',
+    file,
+    '-map',
+    '0:v:0',
+    '-c:v',
+    'copy',
+    '-frames:v',
+    '0',
+    '-f',
+    'null',
+    '-',
+  ])
+  const codec = stderr.match(/Stream #.*?Video: (vp8|vp9)\b/)?.[1]
+  const input = ['-i', file]
+  if (codec) input.unshift('-c:v', codec === 'vp9' ? 'libvpx-vp9' : 'libvpx')
+  return input
+}
+
+async function detectCrop(options, input) {
+  const filters = [...buildBaseFilters(options), 'alphaextract', 'bbox=min_val=16']
+  const { stderr } = await run(ffmpeg, [
+    '-hide_banner',
+    ...input,
+    '-vf',
+    filters.join(','),
+    '-an',
+    '-f',
+    'null',
+    '-',
+  ])
+  const heights = []
+  let left = Infinity,
+    top = Infinity,
+    right = 0,
+    bottom = 0
+  for (const match of stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)) {
+    const [w, h, x, y] = match.slice(1).map(Number)
+    heights.push(h)
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x + w)
+    bottom = Math.max(bottom, y + h)
+  }
+  if (!heights.length) throw new Error('没有检测到前景，请检查透明通道或绿幕参数。')
+  heights.sort((a, b) => a - b)
   return {
-    w: Number(last[1]),
-    h: Number(last[2]),
-    x: Number(last[3]),
-    y: Number(last[4]),
+    w: right - left,
+    h: bottom - top,
+    x: left,
+    y: top,
+    typicalHeight: heights[Math.floor(heights.length / 2)],
   }
 }
 
@@ -299,16 +382,19 @@ function run(exe, args) {
     const child = spawn(exe, args, { windowsHide: true })
     let stdout = ''
     let stderr = ''
-    child.stdout.on('data', (data) => {
+    child.stdout.on('data', data => {
       stdout += data
     })
-    child.stderr.on('data', (data) => {
+    child.stderr.on('data', data => {
       stderr += data
     })
     child.on('error', rejectRun)
-    child.on('close', (code) => {
+    child.on('close', code => {
       if (code === 0) resolveRun({ stdout, stderr })
-      else rejectRun(new Error(stderr.split('\n').slice(-16).join('\n') || `${exe} exited with ${code}`))
+      else
+        rejectRun(
+          new Error(stderr.split('\n').slice(-16).join('\n') || `${exe} exited with ${code}`),
+        )
     })
   })
 }
@@ -327,7 +413,8 @@ async function openFileDialog() {
 }
 
 function openBrowser(url) {
-  const command = process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
+  const command =
+    process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url]
   spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref()
 }

@@ -188,7 +188,12 @@ npm run tauri:build
 
 # 归一化：统一猫咪大小到固定画布（推荐）
 .\tools\encode.ps1 -InputPath '源文件.mov' -Name idle_sit_loop -Normalize
+
+# 按参考猫头宽度校准（每段分别测量后统一缩放）
+.\tools\encode.ps1 -InputPath '源文件.mov' -Name look_around -Normalize -SourceHeadWidth 182
 ```
+
+Chroma Studio 默认按整段视频的透明主体高度中位数缩放，并使用相同的 960×720 画布和底部中心锚点。不同品种、镜头角度和姿势差异较大时，预览每段视频并标记该段猫头宽度，导出会将头宽统一到 176 像素。绿幕抠像或 alpha 透明必须先完整保留猫的毛发、耳朵和尾巴。
 
 > 编码完成后，脚本会自动建议 Tauri 窗口尺寸。将输出的 `.webm` 放到 `public/assets/clips/`（动作）或 `public/assets/bridges/`（过渡），文件名与动作或过渡定义一致时，构建会自动识别素材。随机权重只控制抽样概率。
 

@@ -13,6 +13,14 @@
           <div>
             <h1>DeskPet Chroma Studio</h1>
             <p id="health">正在检查 FFmpeg...</p>
+            <div id="calibration" class="calibration hidden">
+              <span>当前视频的猫头宽度</span>
+              <div id="calibrationPreview"></div>
+              <p id="calibrationStatus">
+                预览当前视频后，可以标出猫头宽度。系统会把它缩放到统一尺寸。
+              </p>
+              <button id="calibrateButton" type="button">标记本段头宽</button>
+            </div>
           </div>
           <button id="chooseFile" type="button">选择视频</button>
           <input id="fileInput" type="file" accept="video/*,.mov,.mkv,.webm,.avi" hidden />
@@ -74,22 +82,35 @@
           <h2>构图</h2>
           <div class="segmented vertical">
             <label><input type="radio" name="fitMode" value="none" />保持原尺寸</label>
-            <label><input type="radio" name="fitMode" value="crop" checked />自动按 alpha 裁剪</label>
-            <label><input type="radio" name="fitMode" value="normalize" />归一化到画布</label>
+            <label
+              ><input type="radio" name="fitMode" value="crop" />按前景裁剪（尺寸可能不同）</label
+            >
+            <label
+              ><input type="radio" name="fitMode" value="normalize" checked />归一化到画布</label
+            >
           </div>
-          <div id="normalizeOptions" class="grid hidden">
+          <div id="normalizeOptions" class="grid">
             <label class="field">
-              <span>目标高度</span>
-              <input id="targetHeight" type="number" value="600" min="2" step="2" />
+              <span>本段头宽 <b>源视频像素</b></span>
+              <input
+                id="sourceHeadWidth"
+                type="number"
+                placeholder="生成预览后标记"
+                min="2"
+                step="1"
+              />
             </label>
             <label class="field">
               <span>画布宽</span>
-              <input id="canvasWidth" type="number" value="720" min="2" step="2" />
+              <input id="canvasWidth" type="number" value="960" min="2" step="2" />
             </label>
             <label class="field">
               <span>画布高</span>
               <input id="canvasHeight" type="number" value="720" min="2" step="2" />
             </label>
+            <p class="field-hint">
+              机位或猫咪体型差异大时，请给每段视频分别标记头宽。留空会自动按整段主体高度匹配。
+            </p>
           </div>
         </div>
 

@@ -309,3 +309,33 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{validate_clip_id, MAX_CLIP_SIZE};
+
+    #[test]
+    fn clip_id_accepts_valid_identifiers() {
+        assert!(validate_clip_id("idle_sit_loop").is_ok());
+        assert!(validate_clip_id("walk-step-1").is_ok());
+        assert!(validate_clip_id(&"a".repeat(64)).is_ok());
+    }
+
+    #[test]
+    fn clip_id_rejects_empty_and_too_long() {
+        assert!(validate_clip_id("").is_err());
+        assert!(validate_clip_id(&"a".repeat(65)).is_err());
+    }
+
+    #[test]
+    fn clip_id_rejects_path_traversal_and_special_chars() {
+        for bad in ["../evil", "a/b", "a\\b", "clip.webm", "has space", "中文"] {
+            assert!(validate_clip_id(bad).is_err(), "expected err for {bad}");
+        }
+    }
+
+    #[test]
+    fn max_clip_size_is_50_mib() {
+        assert_eq!(MAX_CLIP_SIZE, 50 * 1024 * 1024);
+    }
+}

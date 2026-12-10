@@ -10,6 +10,19 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
  *   - 状态机和渲染层通过这层调用 Rust，不直接 invoke
  */
 
+export interface CursorInWindow {
+  x: number
+  y: number
+  primaryDown: boolean
+  w: number
+  h: number
+}
+
+/** 获取鼠标在桌宠窗口客户区中的位置（CSS 像素）与窗口尺寸 */
+export async function getCursorInWindow(): Promise<CursorInWindow> {
+  return invoke<CursorInWindow>('get_cursor_in_window')
+}
+
 /** 关闭桌宠主窗口（右键菜单调用） */
 export async function closePetWindow(): Promise<void> {
   try {

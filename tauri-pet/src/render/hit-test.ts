@@ -1,5 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
-import { setCursorPassthrough } from '@ipc/tauri-bridge'
+import { getCursorInWindow, setCursorPassthrough, type CursorInWindow } from '@ipc/tauri-bridge'
 
 /**
  * 命中测试：让鼠标在猫"实体范围"上正常工作，
@@ -22,12 +21,36 @@ import { setCursorPassthrough } from '@ipc/tauri-bridge'
  *      整体每 tick < 2ms，CPU 可忽略；降频后远离时开销再降约 3.75x。
  */
 
-interface CursorInWindow {
-  x: number
-  y: number
-  primaryDown: boolean
-  w: number
-  h: number
+/** 判断光标是否靠近窗口矩形边缘 */
+export function isCursorNearWindow(cur: CursorInWindow, margin: number): boolean {
+  const { x, y, w, h } = cur
+  const dx = x < 0 ? -x : x > w ? x - w : 0
+  const dy = y < 0 ? -y : y > h ? y - h : 0
+  return Math.hypot(dx, dy) <= margin
+}
+
+/** 将窗口内坐标映射到 object-fit: contain 的视频采样像素坐标；若落在 letterbox 透明留白区返回 null */
+export function mapCursorToSample(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  videoWidth: number,
+  videoHeight: number,
+  sampleWidth: number,
+  sampleHeight: number,
+): { cx: number; cy: number } | null {
+  if (w <= 0 || h <= 0 || videoWidth <= 0 || videoHeight <= 0) return null
+  const scale = Math.min(w / videoWidth, h / videoHeight)
+  const width = videoWidth * scale
+  const height = videoHeight * scale
+  const u = (x - (w - width) / 2) / width
+  const v = (y - (h - height) / 2) / height
+  if (u < 0 || v < 0 || u >= 1 || v >= 1) return null
+  return {
+    cx: Math.floor(u * sampleWidth),
+    cy: Math.floor(v * sampleHeight),
+  }
 }
 
 export interface HitTestOptions {
@@ -122,7 +145,7 @@ export class HitTest {
     const idleMs = this.opts.idleIntervalMs ?? 300
     let delay = fastMs
     try {
-      const cur = await invoke<CursorInWindow>('get_cursor_in_window')
+      const cur = await getCursorInWindow()
       // await 期间可能被 stop()/pause()（拖拽或窗口隐藏）打断，
       // 此时不能再翻转穿透状态，否则会打断拖拽或误开穿透。
       if (!this.running) return
@@ -150,11 +173,7 @@ export class HitTest {
 
   /** 光标是否靠近窗口（用于决定下次轮询频率）。基于光标到窗口矩形边缘的距离。 */
   private isCursorNear(cur: CursorInWindow): boolean {
-    const { x, y, w, h } = cur
-    const margin = this.opts.nearMargin ?? 160
-    const dx = x < 0 ? -x : x > w ? x - w : 0
-    const dy = y < 0 ? -y : y > h ? y - h : 0
-    return Math.hypot(dx, dy) <= margin
+    return isCursorNearWindow(cur, this.opts.nearMargin ?? 160)
   }
 
   private computePassthrough(cur: CursorInWindow): boolean {
@@ -177,15 +196,18 @@ export class HitTest {
     }
 
     // Match the centered object-fit: contain rectangle, including its letterbox.
-    const scale = Math.min(w / this.video.videoWidth, h / this.video.videoHeight)
-    const width = this.video.videoWidth * scale
-    const height = this.video.videoHeight * scale
-    const u = (x - (w - width) / 2) / width
-    const v = (y - (h - height) / 2) / height
-    if (u < 0 || v < 0 || u >= 1 || v >= 1) return true
-    const cx = Math.floor(u * this.canvas.width)
-    const cy = Math.floor(v * this.canvas.height)
-    const data = this.ctx.getImageData(cx, cy, 1, 1).data
+    const sample = mapCursorToSample(
+      x,
+      y,
+      w,
+      h,
+      this.video.videoWidth,
+      this.video.videoHeight,
+      this.canvas.width,
+      this.canvas.height,
+    )
+    if (!sample) return true
+    const data = this.ctx.getImageData(sample.cx, sample.cy, 1, 1).data
     const alpha = data[3] ?? 0
 
     const threshold = this.opts.alphaThreshold ?? 32

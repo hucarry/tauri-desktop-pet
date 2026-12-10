@@ -1,4 +1,9 @@
-import { getCurrentWindow, PhysicalPosition, primaryMonitor } from '@tauri-apps/api/window'
+import {
+  currentMonitor,
+  getCurrentWindow,
+  PhysicalPosition,
+  primaryMonitor,
+} from '@tauri-apps/api/window'
 import type { PlayingItem } from '@pet/state-machine'
 
 /**
@@ -25,27 +30,30 @@ export class WalkDriver {
   private posReady = false
 
   // 物理像素缓存，避免每帧都触发异步跨端查询
+  private screenLeft = 0
   private screenWidth = 1920
   private scaleFactor = 1
   private windowWidth = 213
 
   constructor() {
-    this.initScreenSize().catch(err => {
+    this.syncMonitorBounds().catch(err => {
       console.warn('[WalkDriver] failed to initialize screen size:', err)
     })
   }
 
   /**
-   * 初始化屏幕尺寸与窗口物理大小
+   * 同步当前所在显示器的物理边界与窗口物理宽度（支持多显示器）
    */
-  private async initScreenSize(): Promise<void> {
+  private async syncMonitorBounds(): Promise<void> {
     try {
       const win = getCurrentWindow()
-      this.scaleFactor = await win.scaleFactor()
-
-      const monitor = await primaryMonitor()
+      const monitor = (await currentMonitor()) ?? (await primaryMonitor())
       if (monitor) {
+        this.screenLeft = monitor.position.x
         this.screenWidth = monitor.size.width
+        this.scaleFactor = monitor.scaleFactor
+      } else {
+        this.scaleFactor = await win.scaleFactor()
       }
 
       const size = await win.innerSize()
@@ -80,10 +88,10 @@ export class WalkDriver {
     this.animId = requestAnimationFrame(t => this.tick(t))
   }
 
-  /** 开始走动时读一次当前窗口物理位置作为本地累加的起点 */
+  /** 开始走动时读一次当前窗口物理位置与所在显示器边界 */
   private async syncStartPosition(): Promise<void> {
     const win = getCurrentWindow()
-    const pos = await win.outerPosition()
+    const [pos] = await Promise.all([win.outerPosition(), this.syncMonitorBounds()])
     // 只在仍处于走动、且尚未从本地累加中偏离时采用（避免覆盖已累加的位移）
     if (!this.posReady) {
       this.curX = pos.x
@@ -116,10 +124,13 @@ export class WalkDriver {
     // 水平位移（本地累加，不再每帧读后端）
     this.curX += this.direction * this.speed * dt
 
-    // 安全越界防碰撞阈值
+    // 安全越界防碰撞阈值（支持多显示器偏移）
     const margin = 10 * this.scaleFactor
-    const maxLeft = margin
-    const maxRight = this.screenWidth - this.windowWidth - margin
+    const maxLeft = this.screenLeft + margin
+    const maxRight = Math.max(
+      maxLeft,
+      this.screenLeft + this.screenWidth - this.windowWidth - margin,
+    )
 
     if (this.curX <= maxLeft) {
       this.curX = maxLeft

@@ -47,6 +47,8 @@
 | `style`       | CSS / 视觉                                     |
 | `build`       | `vite.config.ts` / `tsconfig.*` / `Cargo.toml` |
 | `docs`        | `docs/*` 与 README                             |
+| `ci`          | `.github/workflows/*`                          |
+| `lint`        | ESLint / Prettier / Commitlint 配置            |
 
 scope 没有合适的就**省略**，不要硬凑。
 
@@ -136,9 +138,18 @@ chore/upgrade-tauri-2.1
 | **MINOR**   | 新增功能但兼容（如：加新动作 / 新性格）          |
 | **PATCH**   | 修 bug、性能优化、文档                           |
 
-### 3.1 打标签
+### 3.1 打标签与版本同步
+
+发布新版本前，先同步以下三处版本号：
+
+- `tauri-pet/package.json` → `"version"`
+- `tauri-pet/src-tauri/Cargo.toml` → `version`
+- `tauri-pet/src-tauri/tauri.conf.json` → `"version"`
+
+然后生成变更日志并打标签：
 
 ```bash
+cd tauri-pet && npm run changelog
 git tag -a v0.2.0 -m "v0.2.0 加入 active 类动作"
 git push origin v0.2.0
 ```
@@ -208,14 +219,17 @@ git stash           # 把暂时不想提交的部分藏起来
 
 ---
 
-## 6. Pre-commit 自查清单
+## 6. Pre-commit 自动化门禁与自查清单
 
-push 前自问：
+项目已接入 Husky + Commitlint：
 
-- [ ] `npm run typecheck` 通过
-- [ ] `cargo check` 通过（src-tauri 改动时）
-- [ ] `npm run tauri:dev` 能正常起，没有 console 红字
-- [ ] 提交信息符合 1.1 格式
+- `.husky/pre-commit`：自动运行 `typecheck`、`lint`、`format:check`、`npm test`
+- `.husky/commit-msg`：自动运行 `commitlint` 校验提交信息格式
+
+push 前额外自查：
+
+- [ ] `cargo check` 与 `cargo test` 通过（`src-tauri/` 改动时）
+- [ ] `npm run tauri:dev` 能正常启动，无 console 报错
 - [ ] 没有把 `console.log` / `dbg!()` 调试代码提交进来
 - [ ] 没有把 `.mov` 源文件、临时 `.webm`、`target/` 等大文件意外提交
 
@@ -295,4 +309,4 @@ git push origin --delete feat/system-tray
 2. 跨语言团队协作零摩擦
 3. type 之后的描述全用中文，可读性不损失
 
-如果未来引入 [`commitlint`](https://commitlint.js.org/) 做强制校验，本规范无需任何调整即可生效。
+项目已通过 [`commitlint`](https://commitlint.js.org/) + Husky 强制校验，配置文件见 `tauri-pet/commitlint.config.js`。

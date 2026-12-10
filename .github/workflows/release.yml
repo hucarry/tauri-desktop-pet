@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: tauri-pet/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: tauri-pet
+        run: npm ci
+
+      - name: Run verification checks
+        working-directory: tauri-pet
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run format:check
+          npm test
+
+      - name: Run Rust tests
+        working-directory: tauri-pet/src-tauri
+        run: cargo test
+
+      - name: Build and publish Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: tauri-pet
+          tagName: ${{ github.ref_name }}
+          releaseName: 'DeskPet ${{ github.ref_name }}'
+          releaseBody: '请查看仓库 CHANGELOG 与发布资产下载安装包。'
+          releaseDraft: true
+          prerelease: false
